@@ -115,12 +115,21 @@ export function PublicPetCard({
         );
         const sSnap = await getDocs(sQuery);
         if (!cancelled) {
-          setSightings(
-            sSnap.docs.map((d) => ({
-              id: d.id,
-              ...(d.data() as Omit<PublicSighting, 'id'>),
-            }))
-          );
+          const fetched = sSnap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<PublicSighting, 'id'>),
+          }));
+          setSightings((prev) => {
+            const seen = new Set<string>();
+            const merged: PublicSighting[] = [];
+            for (const item of [...fetched, ...prev]) {
+              if (!seen.has(item.id)) {
+                seen.add(item.id);
+                merged.push(item);
+              }
+            }
+            return merged;
+          });
         }
       } catch (err) {
         if (!cancelled) {
@@ -176,7 +185,11 @@ export function PublicPetCard({
             finderNote: 'Avistamiento simulado en vista previa de HUELLITAS.',
             createdAt: Timestamp.now(),
           };
-          setSightings((prev) => [demoSighting, ...prev]);
+          setSightings((prev) =>
+            prev.some((item) => item.id === demoSighting.id)
+              ? prev
+              : [demoSighting, ...prev]
+          );
           setGeoState('registered');
           onNotify('Avistamiento simulado registrado en el mapa aproximado.', 'success');
           return;
@@ -211,19 +224,24 @@ export function PublicPetCard({
           });
           await batch.commit();
 
-          setSightings((prev) => [
-            {
-              id: sightingId,
-              petCode: pet.petCode,
-              approxLat: approx.lat,
-              approxLng: approx.lng,
-              zoneLabel: pet.approxAreaName || 'Zona cercana reportada',
-              source,
-              finderNote: 'Avistamiento registrado automáticamente al escanear.',
-              createdAt: Timestamp.now(),
-            },
-            ...prev,
-          ]);
+          setSightings((prev) => {
+            if (prev.some((item) => item.id === sightingId)) {
+              return prev;
+            }
+            return [
+              {
+                id: sightingId,
+                petCode: pet.petCode,
+                approxLat: approx.lat,
+                approxLng: approx.lng,
+                zoneLabel: pet.approxAreaName || 'Zona cercana reportada',
+                source,
+                finderNote: 'Avistamiento registrado automáticamente al escanear.',
+                createdAt: Timestamp.now(),
+              },
+              ...prev,
+            ];
+          });
           setGeoState('registered');
           onNotify(`¡Gracias! Registramos el avistamiento de ${pet.name}.`, 'success');
         } catch (err) {

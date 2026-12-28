@@ -32,6 +32,7 @@ export function NfcQrModal({
 }: NfcQrModalProps) {
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [copied, setCopied] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
   const [writingNfc, setWritingNfc] = useState(false);
 
   const publicUrl = pet ? getPublicPetUrl(pet.petCode) : '';
@@ -66,6 +67,18 @@ export function NfcQrModal({
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
       onNotify('No se pudo copiar automáticamente. Seleccionalo manualmente.', 'info');
+    }
+  };
+
+  const handleCopyCode = async () => {
+    if (!pet) return;
+    try {
+      await navigator.clipboard.writeText(pet.petCode);
+      setCopiedCode(true);
+      onNotify(`Código del collar ${pet.petCode} copiado.`, 'success');
+      window.setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      onNotify(`Código del collar: ${pet.petCode}`, 'info');
     }
   };
 
@@ -169,7 +182,30 @@ export function NfcQrModal({
               </div>
 
               {/* NFC Controls & Instructions */}
-              <div className="no-print md:col-span-7 space-y-5">
+              <div className="no-print md:col-span-7 space-y-4">
+                {/* Prominent Generated Collar Code */}
+                <div className="rounded-2xl bg-[#E3ECE6] border border-[#C9D6CE] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] font-medium text-[#5E8B76]">
+                      Código único para grabar en el collar
+                    </p>
+                    <p className="font-mono text-2xl font-bold tracking-wider text-[#173F35]">
+                      {pet.petCode}
+                    </p>
+                    <p className="text-[11px] text-[#55665E] mt-1">
+                      Al ingresarlo en «Te Encontré» se muestran los datos de {pet.name} y tu contacto al instante.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyCode()}
+                    className="h-10 px-4 rounded-xl bg-[#173F35] text-[#FAF8F4] hover:bg-[#102E26] transition-colors inline-flex items-center justify-center gap-1.5 text-xs font-medium shrink-0 cursor-pointer"
+                  >
+                    {copiedCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedCode ? 'Copiado' : 'Copiar código'}</span>
+                  </button>
+                </div>
+
                 <div>
                   <label className="block text-xs font-semibold text-[#173F35] mb-1.5">
                     URL pública vinculada

@@ -547,9 +547,16 @@ export function PublicPetCard({
             </h3>
             {canShowContact ? (
               <div className="space-y-3">
-                <p className="text-sm text-[#1E2B26]">
-                  <strong>{pet.publicContactName || 'Familia de ' + pet.name}</strong>
-                </p>
+                <div>
+                  <p className="text-base font-semibold text-[#173F35]">
+                    {pet.publicContactName || 'Familia de ' + pet.name}
+                  </p>
+                  <p className="text-xs text-[#55665E] mt-0.5 tabular-nums">
+                    {[pet.publicContactPhone, pet.publicContactEmail, pet.approxAreaName]
+                      .filter(Boolean)
+                      .join(' · ') || 'Usá el formulario de abajo para escribirle en privado.'}
+                  </p>
+                </div>
                 <div className="flex flex-wrap gap-2.5">
                   {pet.publicContactPhone && (
                     <a

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { MapPin, Upload, X } from 'lucide-react';
+import { MapPin, RefreshCw, Upload, X } from 'lucide-react';
 import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
 import { uploadPetPhoto } from '../lib/storage';
 import {
@@ -52,6 +52,7 @@ interface PetFormModalProps {
   open: boolean;
   ownerId: string;
   defaultContactName: string;
+  defaultContactPhone?: string;
   defaultContactEmail: string;
   editingPet: Pet | null;
   editingPrivate: PetPrivate | null;
@@ -64,6 +65,7 @@ export function PetFormModal({
   open,
   ownerId,
   defaultContactName,
+  defaultContactPhone = '',
   defaultContactEmail,
   editingPet,
   editingPrivate,
@@ -141,7 +143,7 @@ export function PetFormModal({
       setCareNotes('');
       setPhotoUrl(CURATED_PHOTOS[0].url);
       setPublicContactName(defaultContactName);
-      setPublicContactPhone('');
+      setPublicContactPhone(defaultContactPhone);
       setPublicContactEmail(defaultContactEmail);
       setShareContactPublicly(true);
       setApproxAreaName('');
@@ -153,7 +155,7 @@ export function PetFormModal({
       setVetPhone('');
       setPrivateNotes('');
     }
-  }, [open, editingPet, editingPrivate, defaultContactName, defaultContactEmail]);
+  }, [open, editingPet, editingPrivate, defaultContactName, defaultContactPhone, defaultContactEmail]);
 
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -263,10 +265,20 @@ export function PetFormModal({
           >
             <div className="flex items-start justify-between gap-4 mb-6">
               <div>
-                <p className="text-xs font-medium text-[#5E8B76] mb-1">
-                  HUELLITAS · Código único{' '}
-                  <span className="font-mono text-[#173F35]">{petCode}</span>
-                </p>
+                <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#5E8B76] mb-1">
+                  <span>HUELLITAS · Código para el collar:</span>
+                  <span className="font-mono font-semibold text-[#173F35]">{petCode}</span>
+                  {!isEditing && (
+                    <button
+                      type="button"
+                      onClick={() => setPetCode(generatePetCode(name))}
+                      className="inline-flex items-center gap-1 text-[11px] text-[#5E8B76] hover:text-[#173F35] underline cursor-pointer"
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                      <span>Generar otro</span>
+                    </button>
+                  )}
+                </div>
                 <h2 className="font-display text-2xl font-semibold text-[#173F35]">
                   {isEditing ? `Editar ficha de ${editingPet?.name}` : 'Registrar nueva mascota'}
                 </h2>

@@ -66,7 +66,9 @@ export function FinderView({ onOpenPetCode, onNotify }: FinderViewProps) {
 
   const handleSubmitCode = (e: FormEvent) => {
     e.preventDefault();
-    const normalized = normalizePetCode(codeInput);
+    const raw = codeInput.trim();
+    const urlMatch = raw.match(/\/mascota\/([^/?#]+)/i);
+    const normalized = normalizePetCode(urlMatch && urlMatch[1] ? decodeURIComponent(urlMatch[1]) : raw);
     if (!isValidPetCodeFormat(normalized)) {
       setCodeError('Ingresá un código válido del collar (ej.: HUE-LUNA-4K2P o DEMO-LUNA).');
       return;
@@ -163,6 +165,9 @@ export function FinderView({ onOpenPetCode, onNotify }: FinderViewProps) {
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
+            <p className="text-xs text-[#55665E]">
+              Al ingresar el código del collar se abren automáticamente los datos de la mascota y el contacto de su dueño.
+            </p>
             {codeError && (
               <p className="text-xs text-[#9A3412]">{codeError}</p>
             )}

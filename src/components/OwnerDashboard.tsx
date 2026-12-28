@@ -19,6 +19,7 @@ import {
   Bell,
   BellOff,
   Check,
+  Copy,
   Edit3,
   ExternalLink,
   LogOut,
@@ -346,7 +347,52 @@ export function OwnerDashboard({
           updatedAt: serverTimestamp(),
         });
         await batch.commit();
-        onNotify(`${payload.name} fue registrada en HUELLITAS con código ${payload.petCode}.`, 'success');
+        const createdPet: Pet = {
+          petCode: payload.petCode,
+          ownerId: uid,
+          name: payload.name,
+          species: payload.species,
+          breed: payload.breed,
+          age: payload.age,
+          color: payload.color,
+          size: payload.size,
+          traits: payload.traits,
+          careNotes: payload.careNotes,
+          photoUrl: payload.photoUrl,
+          publicContactName: payload.publicContactName,
+          publicContactPhone: payload.publicContactPhone,
+          publicContactEmail: payload.publicContactEmail,
+          shareContactPublicly: payload.shareContactPublicly,
+          status: 'safe' as PetStatus,
+          alertsEnabled: true,
+          approxAreaName: payload.approxAreaName,
+          approxLat: payload.approxLat,
+          approxLng: payload.approxLng,
+          rewardNote: payload.rewardNote,
+          nfcWritesCount: 0,
+          createdAt: null,
+          updatedAt: null,
+        };
+        setPetPrivates((prev) => ({
+          ...prev,
+          [payload.petCode]: {
+            petCode: payload.petCode,
+            ownerId: uid,
+            exactHomeAddress: payload.exactHomeAddress,
+            exactHomeLat: payload.exactHomeLat,
+            exactHomeLng: payload.exactHomeLng,
+            microchipId: payload.microchipId,
+            vetName: payload.vetName,
+            vetPhone: payload.vetPhone,
+            privateNotes: payload.privateNotes,
+            updatedAt: null,
+          },
+        }));
+        setNfcPet(createdPet);
+        onNotify(
+          `¡Listo! Código generado para el collar de ${payload.name}: ${payload.petCode}`,
+          'success'
+        );
       }
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, `pets/${payload.petCode}`);
@@ -777,9 +823,27 @@ export function OwnerDashboard({
                           {SPECIES_LABELS[pet.species]} · {SIZE_LABELS[pet.size]}
                           {pet.breed ? ` · ${pet.breed}` : ''}
                         </p>
-                        <p className="font-mono text-[11px] text-[#5E8B76]">
-                          Código: {pet.petCode}
-                        </p>
+                        <div className="flex items-center justify-between gap-2 rounded-xl bg-[#FAF8F4] border border-[#EFEAE0] px-3 py-2">
+                          <div>
+                            <p className="text-[10px] text-[#55665E]">Código para el collar</p>
+                            <p className="font-mono text-sm font-semibold text-[#173F35] tracking-wide">
+                              {pet.petCode}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard?.writeText(pet.petCode).then(
+                                () => onNotify(`Código ${pet.petCode} copiado.`, 'success'),
+                                () => onNotify(`Código del collar: ${pet.petCode}`, 'info')
+                              );
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#E3ECE6] text-[#173F35] text-[11px] font-medium hover:bg-[#D5E3DA] transition-colors cursor-pointer"
+                          >
+                            <Copy className="w-3 h-3" />
+                            <span>Copiar</span>
+                          </button>
+                        </div>
                       </div>
 
                       {/* Status Selector */}
@@ -1131,6 +1195,7 @@ export function OwnerDashboard({
         open={formOpen}
         ownerId={user.uid}
         defaultContactName={displayName || user.displayName || ''}
+        defaultContactPhone={ownerPhone}
         defaultContactEmail={user.email || ''}
         editingPet={editingPet}
         editingPrivate={editingPet ? petPrivates[editingPet.petCode] || null : null}

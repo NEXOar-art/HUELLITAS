@@ -1,0 +1,342 @@
+import { collection, getDocs, limit, query, where } from 'firebase/firestore';
+import { motion } from 'framer-motion';
+import {
+  ArrowRight,
+  MapPin,
+  Search,
+  SmartphoneNfc,
+  Sparkles,
+} from 'lucide-react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { isWebNfcSupported, startNfcScan } from '../lib/nfc';
+import { DEMO_PET_CODE, isValidPetCodeFormat, normalizePetCode } from '../lib/utils';
+import { Pet, PetSpecies, SPECIES_LABELS } from '../types';
+import { PawMark } from './PawMark';
+import { SafeImage } from './SafeImage';
+
+interface FinderViewProps {
+  onOpenPetCode: (code: string, source?: 'nfc' | 'qr' | 'web') => void;
+  onNotify: (msg: string, tone?: 'success' | 'info' | 'warning') => void;
+}
+
+export function FinderView({ onOpenPetCode, onNotify }: FinderViewProps) {
+  const [codeInput, setCodeInput] = useState('');
+  const [codeError, setCodeError] = useState('');
+  const [scanningNfc, setScanningNfc] = useState(false);
+  const scanAbortRef = useRef<AbortController | null>(null);
+
+  const [lostPets, setLostPets] = useState<Pet[]>([]);
+  const [loadingLost, setLoadingLost] = useState(true);
+  const [speciesFilter, setSpeciesFilter] = useState<'all' | PetSpecies>('all');
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadLostPets() {
+      setLoadingLost(true);
+      try {
+        const q = query(
+          collection(db, 'pets'),
+          where('status', '==', 'lost'),
+          limit(24)
+        );
+        const snap = await getDocs(q);
+        if (!cancelled) {
+          const items = snap.docs.map((d) => d.data() as Pet);
+          setLostPets(items);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          try {
+            handleFirestoreError(err, OperationType.LIST, 'pets');
+          } catch {
+            // Keep UI usable even if connection temporarily fails
+          }
+        }
+      } finally {
+        if (!cancelled) setLoadingLost(false);
+      }
+    }
+    void loadLostPets();
+    return () => {
+      cancelled = true;
+      scanAbortRef.current?.abort();
+    };
+  }, []);
+
+  const handleSubmitCode = (e: FormEvent) => {
+    e.preventDefault();
+    const normalized = normalizePetCode(codeInput);
+    if (!isValidPetCodeFormat(normalized)) {
+      setCodeError('Ingresá un código válido del collar (ej.: HUE-LUNA-4K2P o DEMO-LUNA).');
+      return;
+    }
+    setCodeError('');
+    onOpenPetCode(normalized, 'web');
+  };
+
+  const handleToggleNfcScan = () => {
+    if (scanningNfc) {
+      scanAbortRef.current?.abort();
+      scanAbortRef.current = null;
+      setScanningNfc(false);
+      return;
+    }
+
+    if (!isWebNfcSupported()) {
+      onNotify(
+        'Tu navegador no permite lectura NFC directa. Acercá el collar con la pantalla desbloqueada o escribí el código.',
+        'info'
+      );
+      return;
+    }
+
+    setScanningNfc(true);
+    const controller = startNfcScan(
+      (rawUrl) => {
+        setScanningNfc(false);
+        const match = rawUrl.match(/\/mascota\/([^/?#]+)/i);
+        const extracted = match && match[1] ? normalizePetCode(match[1]) : normalizePetCode(rawUrl);
+        if (isValidPetCodeFormat(extracted)) {
+          onNotify('Etiqueta HUELLITAS detectada.', 'success');
+          onOpenPetCode(extracted, 'nfc');
+        } else {
+          onNotify('No pudimos leer un código HUELLITAS válido desde esa etiqueta.', 'warning');
+        }
+      },
+      (msg) => {
+        setScanningNfc(false);
+        onNotify(msg, 'warning');
+      }
+    );
+    scanAbortRef.current = controller;
+  };
+
+  const filteredLost =
+    speciesFilter === 'all'
+      ? lostPets
+      : lostPets.filter((p) => p.species === speciesFilter);
+
+  return (
+    <div className="max-w-7xl mx-auto px-5 md:px-8 py-10 md:py-14 pb-24">
+      {/* Intro Hero */}
+      <motion.div
+        initial={{ opacity: 0, y: 18 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+        className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch mb-14"
+      >
+        <div className="lg:col-span-7 bg-[#EFEAE0] border border-[#E2DACB] rounded-[2rem] p-7 md:p-10 flex flex-col justify-center">
+          <p className="text-xs font-medium text-[#5E8B76] mb-2">
+            Ingreso «Te Encontré» · Sin necesidad de iniciar sesión
+          </p>
+          <h1 className="font-display text-3xl md:text-4xl font-semibold text-[#173F35] mb-3">
+            Gracias por detenerte a ayudar
+          </h1>
+          <p className="text-sm md:text-base text-[#55665E] leading-relaxed mb-7 max-w-xl">
+            Acercá tu teléfono al collar NFC de la mascota o ingresá el código impreso junto al
+            QR. Al abrir su ficha, HUELLITAS te pedirá permiso para compartir la ubicación del
+            avistamiento con su familia.
+          </p>
+
+          <form onSubmit={handleSubmitCode} className="space-y-3">
+            <div className="flex flex-col sm:flex-row gap-3">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-[#55665E] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={codeInput}
+                  onChange={(e) => {
+                    setCodeInput(e.target.value.toUpperCase());
+                    if (codeError) setCodeError('');
+                  }}
+                  placeholder="Ej.: HUE-LUNA-4K2P"
+                  aria-label="Código único de la mascota"
+                  className="w-full h-12 pl-11 pr-4 rounded-2xl border border-[#D4CBB9] bg-white font-mono text-sm tracking-wide text-[#173F35] placeholder:text-[#55665E]/60 focus:outline-none focus:ring-2 focus:ring-[#173F35]/25 focus:border-[#173F35]"
+                />
+              </div>
+              <button
+                type="submit"
+                className="h-12 px-6 rounded-2xl bg-[#173F35] text-[#FAF8F4] text-sm font-medium hover:bg-[#102E26] active:scale-[0.98] transition-all inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span>Ver ficha</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+            {codeError && (
+              <p className="text-xs text-[#9A3412]">{codeError}</p>
+            )}
+          </form>
+
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => onOpenPetCode(DEMO_PET_CODE, 'nfc')}
+              className="inline-flex items-center gap-2 text-xs font-medium text-[#173F35] hover:text-[#5E8B76] underline underline-offset-4 transition-colors cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Probar simulación NFC interactiva (DEMO-LUNA)</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Animated NFC Scanner Card */}
+        <div className="lg:col-span-5 bg-[#173F35] text-[#FAF8F4] rounded-[2rem] p-8 flex flex-col items-center justify-center text-center relative overflow-hidden">
+          <div className="relative w-32 h-32 flex items-center justify-center mb-5">
+            {scanningNfc && (
+              <>
+                <motion.span
+                  animate={{ scale: [1, 1.9], opacity: [0.55, 0] }}
+                  transition={{ duration: 1.8, repeat: Infinity, ease: 'easeOut' }}
+                  className="absolute inset-0 rounded-full border border-[#D5E3DA]"
+                />
+                <motion.span
+                  animate={{ scale: [1, 1.5], opacity: [0.65, 0] }}
+                  transition={{ duration: 1.8, repeat: Infinity, ease: 'easeOut', delay: 0.45 }}
+                  className="absolute inset-0 rounded-full border border-[#D5E3DA]"
+                />
+              </>
+            )}
+            <motion.button
+              type="button"
+              onClick={handleToggleNfcScan}
+              whileTap={{ scale: 0.94 }}
+              className="relative z-10 w-24 h-24 rounded-full bg-[#FAF8F4]/12 border border-[#FAF8F4]/25 flex items-center justify-center hover:bg-[#FAF8F4]/20 transition-colors cursor-pointer"
+              aria-label={scanningNfc ? 'Detener lectura NFC' : 'Activar lector NFC'}
+            >
+              <SmartphoneNfc className="w-10 h-10 text-[#FAF8F4]" />
+            </motion.button>
+          </div>
+
+          <h2 className="font-display text-2xl font-semibold mb-2">
+            {scanningNfc ? 'Escuchando etiqueta NFC...' : 'Lector NFC directo'}
+          </h2>
+          <p className="text-xs text-[#D5E3DA] max-w-xs leading-relaxed mb-5">
+            {scanningNfc
+              ? 'Acercá la parte trasera de tu teléfono al collar HUELLITAS.'
+              : 'Disponible en Android con Chrome. En iPhone o escritorio, acercá el collar al lector nativo o escribí el código.'}
+          </p>
+          <button
+            type="button"
+            onClick={handleToggleNfcScan}
+            className="px-5 py-2.5 rounded-xl bg-[#FAF8F4] text-[#173F35] text-xs font-medium hover:bg-[#EFEAE0] transition-colors cursor-pointer"
+          >
+            {scanningNfc ? 'Cancelar escaneo' : 'Activar lector NFC'}
+          </button>
+        </div>
+      </motion.div>
+
+      {/* Active Lost Pets Board */}
+      <section>
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+          <div>
+            <p className="text-xs font-medium text-[#5E8B76] mb-1">Alertas comunitarias activas</p>
+            <h2 className="font-display text-2xl md:text-3xl font-semibold text-[#173F35]">
+              Mascotas que buscan volver a casa
+            </h2>
+          </div>
+
+          {/* Interactive Filter Controls */}
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-[#EFEAE0] border border-[#E2DACB] w-fit">
+            {(
+              [
+                { id: 'all', label: 'Todas' },
+                { id: 'perro', label: 'Perros' },
+                { id: 'gato', label: 'Gatos' },
+                { id: 'otro', label: 'Otras' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setSpeciesFilter(tab.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  speciesFilter === tab.id
+                    ? 'bg-white text-[#173F35] shadow-sm'
+                    : 'text-[#55665E] hover:text-[#173F35]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {loadingLost ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {[0, 1, 2].map((i) => (
+              <div
+                key={i}
+                className="rounded-3xl bg-[#EFEAE0]/70 border border-[#E2DACB] h-72 animate-pulse"
+              />
+            ))}
+          </div>
+        ) : filteredLost.length === 0 ? (
+          <div className="rounded-3xl bg-white border border-[#E2DACB] p-10 text-center">
+            <div className="w-12 h-12 mx-auto rounded-2xl bg-[#E3ECE6] text-[#173F35] flex items-center justify-center mb-4">
+              <PawMark className="w-6 h-6" />
+            </div>
+            <h3 className="font-display text-xl font-semibold text-[#173F35] mb-2">
+              No hay alertas activas en esta categoría
+            </h3>
+            <p className="text-sm text-[#55665E] max-w-md mx-auto mb-5">
+              Cuando un propietario active el aviso de búsqueda en HUELLITAS, su ficha pública
+              aparecerá aquí al instante.
+            </p>
+            <button
+              type="button"
+              onClick={() => onOpenPetCode(DEMO_PET_CODE, 'nfc')}
+              className="px-5 py-2.5 rounded-xl bg-[#173F35] text-[#FAF8F4] text-sm font-medium hover:bg-[#102E26] transition-colors cursor-pointer"
+            >
+              Ver ejemplo interactivo de ficha NFC
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredLost.map((pet, idx) => (
+              <motion.button
+                key={pet.petCode}
+                type="button"
+                onClick={() => onOpenPetCode(pet.petCode, 'web')}
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: idx * 0.05, duration: 0.4 }}
+                whileHover={{ y: -4 }}
+                className="text-left rounded-3xl overflow-hidden bg-white border border-[#E2DACB] hover:border-[#5E8B76] transition-colors flex flex-col cursor-pointer"
+              >
+                <div className="aspect-[4/3] w-full overflow-hidden bg-[#EFEAE0]">
+                  <SafeImage
+                    src={pet.photoUrl}
+                    alt={`Fotografía de ${pet.name}`}
+                    className="w-full h-full object-cover"
+                    fallbackLabel={pet.name}
+                  />
+                </div>
+                <div className="p-5 flex-1 flex flex-col justify-between">
+                  <div>
+                    <div className="text-xs text-[#9A3412] font-medium mb-1">
+                      Alerta activa · {SPECIES_LABELS[pet.species]}
+                    </div>
+                    <h3 className="font-display text-xl font-semibold text-[#173F35] mb-1">
+                      {pet.name}
+                    </h3>
+                    <p className="text-xs text-[#55665E] mb-3">
+                      {[pet.breed, pet.color, pet.age].filter(Boolean).join(' · ') || 'Sin detalles adicionales'}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-3 border-t border-[#EFEAE0] text-xs text-[#55665E]">
+                    <span className="inline-flex items-center gap-1 truncate">
+                      <MapPin className="w-3.5 h-3.5 text-[#5E8B76] shrink-0" />
+                      <span className="truncate">{pet.approxAreaName || 'Zona aproximada'}</span>
+                    </span>
+                    <span className="font-mono text-[#173F35] shrink-0">{pet.petCode}</span>
+                  </div>
+                </div>
+              </motion.button>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

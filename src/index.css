@@ -1,0 +1,64 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@theme {
+  --color-huellitas-bg: #FAF8F4;
+  --color-huellitas-beige: #EFEAE0;
+  --color-huellitas-sand: #E2DACB;
+  --color-huellitas-deep: #173F35;
+  --color-huellitas-deep-hover: #102E26;
+  --color-huellitas-soft: #5E8B76;
+  --color-huellitas-mist: #E3ECE6;
+  --color-huellitas-ink: #1E2B26;
+  --color-huellitas-muted: #55665E;
+  --color-huellitas-alert: #B45309;
+  --color-huellitas-alert-soft: #FEF3E2;
+
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #FAF8F4;
+    color: #1E2B26;
+    font-family: var(--font-sans);
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Custom Leaflet polish matching HUELLITAS warm botanical palette */
+.leaflet-container {
+  font-family: var(--font-sans) !important;
+  background-color: #EFEAE0 !important;
+  z-index: 1;
+}
+
+.huellitas-pin {
+  background: transparent;
+  border: none;
+}
+
+/* Clean print layout for collar QR cards & lost-pet posters */
+@media print {
+  body {
+    background: #FFFFFF !important;
+    color: #111815 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+}

@@ -1,0 +1,1199 @@
+import { User } from 'firebase/auth';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  Bell,
+  BellOff,
+  Check,
+  Edit3,
+  ExternalLink,
+  LogOut,
+  MapPin,
+  MessageCircle,
+  Phone,
+  Plus,
+  QrCode,
+  ShieldCheck,
+  Trash2,
+} from 'lucide-react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { db, handleFirestoreError, logOut, OperationType } from '../lib/firebase';
+import {
+  clampString,
+  DEFAULT_MAP_CENTER,
+  formatFullDate,
+  formatRelativeDate,
+  generatePetCode,
+  jitterCoordinates,
+  sanitizePhoneForWhatsApp,
+} from '../lib/utils';
+import {
+  CURATED_PHOTOS,
+  FIELD_LIMITS,
+  Pet,
+  PET_STATUS_LABELS,
+  PetPrivate,
+  PetStatus,
+  PrivateSighting,
+  SIZE_LABELS,
+  SPECIES_LABELS,
+  UserProfile,
+} from '../types';
+import { HuellitasMap, MapMarkerItem } from './HuellitasMap';
+import { NfcQrModal } from './NfcQrModal';
+import { PawMark, ReunionPawBurst } from './PawMark';
+import { PetFormModal, PetFormPayload } from './PetFormModal';
+import { PWAInstallButton } from './PWAInstallButton';
+import { SafeImage } from './SafeImage';
+
+interface OwnerDashboardProps {
+  user: User | null;
+  authReady: boolean;
+  onOpenAuth: () => void;
+  onSimulateScan: (petCode: string) => void;
+  onNotify: (msg: string, tone?: 'success' | 'info' | 'warning') => void;
+}
+
+type OwnerTab = 'pets' | 'sightings' | 'profile';
+
+export function OwnerDashboard({
+  user,
+  authReady,
+  onOpenAuth,
+  onSimulateScan,
+  onNotify,
+}: OwnerDashboardProps) {
+  const [tab, setTab] = useState<OwnerTab>('pets');
+  const [pets, setPets] = useState<Pet[]>([]);
+  const [petPrivates, setPetPrivates] = useState<Record<string, PetPrivate>>({});
+  const [sightings, setSightings] = useState<PrivateSighting[]>([]);
+  const [loadingPets, setLoadingPets] = useState(true);
+
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [displayName, setDisplayName] = useState('');
+  const [ownerPhone, setOwnerPhone] = useState('');
+  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingPet, setEditingPet] = useState<Pet | null>(null);
+  const [nfcPet, setNfcPet] = useState<Pet | null>(null);
+  const [confirmDeletePet, setConfirmDeletePet] = useState<Pet | null>(null);
+  const [selectedPetFilter, setSelectedPetFilter] = useState<string>('all');
+  const [selectedSightingId, setSelectedSightingId] = useState<string | null>(null);
+  const [celebrating, setCelebrating] = useState(false);
+
+  const uid = user?.uid;
+
+  // Ensure owner profile doc exists and load it
+  useEffect(() => {
+    if (!authReady || !uid || !user) return;
+    let cancelled = false;
+    async function loadProfile() {
+      const ref = doc(db, 'users', uid!);
+      try {
+        const snap = await getDoc(ref);
+        if (snap.exists()) {
+          const data = snap.data() as UserProfile;
+          if (!cancelled) {
+            setProfile(data);
+            setDisplayName(data.displayName);
+            setOwnerPhone(data.phone || '');
+            setNotificationsEnabled(data.notificationsEnabled);
+          }
+        } else {
+          const initialName = clampString(
+            user!.displayName || user!.email?.split('@')[0] || 'Propietario',
+            FIELD_LIMITS.displayName
+          );
+          const initialEmail = clampString(user!.email || 'owner@huellitas.app', FIELD_LIMITS.email);
+          await setDoc(ref, {
+            uid: uid!,
+            displayName: initialName,
+            email: initialEmail,
+            phone: '',
+            notificationsEnabled: true,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          if (!cancelled) {
+            setDisplayName(initialName);
+            setOwnerPhone('');
+            setNotificationsEnabled(true);
+          }
+        }
+      } catch (err) {
+        try {
+          handleFirestoreError(err, OperationType.GET, `users/${uid}`);
+        } catch {
+          // Non-fatal fallback to auth metadata
+          if (!cancelled) {
+            setDisplayName(user!.displayName || 'Propietario');
+          }
+        }
+      }
+    }
+    void loadProfile();
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, uid, user]);
+
+  // Live subscription to owner's pets
+  useEffect(() => {
+    if (!authReady || !uid) {
+      setPets([]);
+      setLoadingPets(false);
+      return;
+    }
+    setLoadingPets(true);
+    const q = query(
+      collection(db, 'pets'),
+      where('ownerId', '==', uid),
+      limit(30)
+    );
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const list = snap.docs.map((d) => d.data() as Pet);
+        list.sort((a, b) => {
+          const ta = a.createdAt?.toMillis?.() ?? 0;
+          const tb = b.createdAt?.toMillis?.() ?? 0;
+          return tb - ta;
+        });
+        setPets(list);
+        setLoadingPets(false);
+      },
+      (err) => {
+        setLoadingPets(false);
+        handleFirestoreError(err, OperationType.LIST, 'pets');
+      }
+    );
+    return unsub;
+  }, [authReady, uid]);
+
+  // One-time load of private home data (owner only)
+  useEffect(() => {
+    if (!authReady || !uid) {
+      setPetPrivates({});
+      return;
+    }
+    let cancelled = false;
+    async function loadPrivates() {
+      try {
+        const q = query(
+          collection(db, 'petPrivate'),
+          where('ownerId', '==', uid),
+          limit(30)
+        );
+        const snap = await getDocs(q);
+        if (!cancelled) {
+          const map: Record<string, PetPrivate> = {};
+          snap.docs.forEach((d) => {
+            map[d.id] = d.data() as PetPrivate;
+          });
+          setPetPrivates(map);
+        }
+      } catch (err) {
+        try {
+          handleFirestoreError(err, OperationType.LIST, 'petPrivate');
+        } catch {
+          // Ignore silently in UI
+        }
+      }
+    }
+    void loadPrivates();
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, uid, pets.length]);
+
+  // Live subscription to exact private sightings
+  useEffect(() => {
+    if (!authReady || !uid) {
+      setSightings([]);
+      return;
+    }
+    const q = query(
+      collection(db, 'privateSightings'),
+      where('ownerId', '==', uid),
+      limit(60)
+    );
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const list = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<PrivateSighting, 'id'>),
+        }));
+        list.sort((a, b) => {
+          const ta = a.createdAt?.toMillis?.() ?? Date.now();
+          const tb = b.createdAt?.toMillis?.() ?? Date.now();
+          return tb - ta;
+        });
+        setSightings(list);
+      },
+      (err) => {
+        handleFirestoreError(err, OperationType.LIST, 'privateSightings');
+      }
+    );
+    return unsub;
+  }, [authReady, uid]);
+
+  const handleSavePet = async (payload: PetFormPayload, isEditing: boolean) => {
+    if (!uid) return;
+    const petRef = doc(db, 'pets', payload.petCode);
+    const privateRef = doc(db, 'petPrivate', payload.petCode);
+
+    try {
+      if (isEditing && editingPet) {
+        const batch = writeBatch(db);
+        batch.update(petRef, {
+          name: payload.name,
+          species: payload.species,
+          breed: payload.breed,
+          age: payload.age,
+          color: payload.color,
+          size: payload.size,
+          traits: payload.traits,
+          careNotes: payload.careNotes,
+          photoUrl: payload.photoUrl,
+          publicContactName: payload.publicContactName,
+          publicContactPhone: payload.publicContactPhone,
+          publicContactEmail: payload.publicContactEmail,
+          shareContactPublicly: payload.shareContactPublicly,
+          approxAreaName: payload.approxAreaName,
+          approxLat: payload.approxLat,
+          approxLng: payload.approxLng,
+          rewardNote: payload.rewardNote,
+          updatedAt: serverTimestamp(),
+        });
+        const privateData = {
+          petCode: payload.petCode,
+          ownerId: uid,
+          exactHomeAddress: payload.exactHomeAddress,
+          exactHomeLat: payload.exactHomeLat,
+          exactHomeLng: payload.exactHomeLng,
+          microchipId: payload.microchipId,
+          vetName: payload.vetName,
+          vetPhone: payload.vetPhone,
+          privateNotes: payload.privateNotes,
+          updatedAt: serverTimestamp(),
+        };
+        if (petPrivates[payload.petCode]) {
+          batch.update(privateRef, privateData);
+        } else {
+          batch.set(privateRef, privateData);
+        }
+        await batch.commit();
+        setPetPrivates((prev) => ({
+          ...prev,
+          [payload.petCode]: { ...privateData, updatedAt: null },
+        }));
+        onNotify(`Ficha de ${payload.name} actualizada.`, 'success');
+      } else {
+        const batch = writeBatch(db);
+        batch.set(petRef, {
+          petCode: payload.petCode,
+          ownerId: uid,
+          name: payload.name,
+          species: payload.species,
+          breed: payload.breed,
+          age: payload.age,
+          color: payload.color,
+          size: payload.size,
+          traits: payload.traits,
+          careNotes: payload.careNotes,
+          photoUrl: payload.photoUrl,
+          publicContactName: payload.publicContactName,
+          publicContactPhone: payload.publicContactPhone,
+          publicContactEmail: payload.publicContactEmail,
+          shareContactPublicly: payload.shareContactPublicly,
+          status: 'safe' as PetStatus,
+          alertsEnabled: true,
+          approxAreaName: payload.approxAreaName,
+          approxLat: payload.approxLat,
+          approxLng: payload.approxLng,
+          rewardNote: payload.rewardNote,
+          nfcWritesCount: 0,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        batch.set(privateRef, {
+          petCode: payload.petCode,
+          ownerId: uid,
+          exactHomeAddress: payload.exactHomeAddress,
+          exactHomeLat: payload.exactHomeLat,
+          exactHomeLng: payload.exactHomeLng,
+          microchipId: payload.microchipId,
+          vetName: payload.vetName,
+          vetPhone: payload.vetPhone,
+          privateNotes: payload.privateNotes,
+          updatedAt: serverTimestamp(),
+        });
+        await batch.commit();
+        onNotify(`${payload.name} fue registrada en HUELLITAS con código ${payload.petCode}.`, 'success');
+      }
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `pets/${payload.petCode}`);
+    }
+  };
+
+  const handleCreateQuickSample = async () => {
+    if (!uid) return;
+    const code = generatePetCode('Milo');
+    const approx = jitterCoordinates(DEFAULT_MAP_CENTER.lat, DEFAULT_MAP_CENTER.lng);
+    try {
+      await handleSavePet(
+        {
+          petCode: code,
+          name: 'Milo',
+          species: 'gato',
+          breed: 'Atigrado naranja',
+          age: '2 años',
+          color: 'Naranja y blanco',
+          size: 'pequeño',
+          traits: 'Collar fino verde oscuro con medalla de bronce. Muy curioso y manso.',
+          careNotes: 'Sin alergias conocidas. Se asusta con ruidos fuertes.',
+          photoUrl: CURATED_PHOTOS[1].url,
+          publicContactName: displayName || user?.displayName || 'Propietario',
+          publicContactPhone: ownerPhone || '',
+          publicContactEmail: user?.email || '',
+          shareContactPublicly: true,
+          approxAreaName: 'Zona céntrica',
+          approxLat: approx.lat,
+          approxLng: approx.lng,
+          rewardNote: '',
+          exactHomeAddress: '',
+          exactHomeLat: DEFAULT_MAP_CENTER.lat,
+          exactHomeLng: DEFAULT_MAP_CENTER.lng,
+          microchipId: '',
+          vetName: '',
+          vetPhone: '',
+          privateNotes: '',
+        },
+        false
+      );
+    } catch {
+      onNotify('No se pudo crear la mascota de ejemplo.', 'warning');
+    }
+  };
+
+  const handleUpdateStatus = async (pet: Pet, newStatus: PetStatus) => {
+    try {
+      await updateDoc(doc(db, 'pets', pet.petCode), {
+        status: newStatus,
+        alertsEnabled: newStatus === 'lost' ? true : pet.alertsEnabled,
+        updatedAt: serverTimestamp(),
+      });
+      if (newStatus === 'reunited') {
+        setCelebrating(true);
+        window.setTimeout(() => setCelebrating(false), 1800);
+        onNotify(`¡Qué alegría! ${pet.name} volvió a casa con su familia.`, 'success');
+      } else if (newStatus === 'lost') {
+        onNotify(`Alerta de búsqueda activada para ${pet.name}. Ya es visible en «Te Encontré».`, 'warning');
+      } else {
+        onNotify(`${pet.name} ahora figura como «En casa».`, 'success');
+      }
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `pets/${pet.petCode}`);
+    }
+  };
+
+  const handleToggleAlerts = async (pet: Pet) => {
+    try {
+      const next = !pet.alertsEnabled;
+      await updateDoc(doc(db, 'pets', pet.petCode), {
+        alertsEnabled: next,
+        updatedAt: serverTimestamp(),
+      });
+      onNotify(
+        next
+          ? `Avisos automáticos reactivados para ${pet.name}.`
+          : `Avisos automáticos desactivados para ${pet.name}.`,
+        'info'
+      );
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `pets/${pet.petCode}`);
+    }
+  };
+
+  const handleIncrementNfcWrite = async (petCode: string) => {
+    const target = pets.find((p) => p.petCode === petCode);
+    if (!target) return;
+    try {
+      await updateDoc(doc(db, 'pets', petCode), {
+        nfcWritesCount: (target.nfcWritesCount || 0) + 1,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `pets/${petCode}`);
+    }
+  };
+
+  const handleConfirmDeletePet = async () => {
+    if (!confirmDeletePet) return;
+    const code = confirmDeletePet.petCode;
+    const name = confirmDeletePet.name;
+    try {
+      const batch = writeBatch(db);
+      batch.delete(doc(db, 'pets', code));
+      if (petPrivates[code]) {
+        batch.delete(doc(db, 'petPrivate', code));
+      }
+      await batch.commit();
+      setConfirmDeletePet(null);
+      onNotify(`Se eliminó el registro de ${name}.`, 'info');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `pets/${code}`);
+    }
+  };
+
+  const handleMarkSightingRead = async (s: PrivateSighting) => {
+    if (s.isRead) return;
+    try {
+      await updateDoc(doc(db, 'privateSightings', s.id), {
+        isRead: true,
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `privateSightings/${s.id}`);
+    }
+  };
+
+  const handleDeleteSighting = async (s: PrivateSighting) => {
+    try {
+      await deleteDoc(doc(db, 'privateSightings', s.id));
+      onNotify('Avistamiento eliminado del historial privado.', 'info');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `privateSightings/${s.id}`);
+    }
+  };
+
+  const handleSaveProfile = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!uid) return;
+    setSavingProfile(true);
+    try {
+      await updateDoc(doc(db, 'users', uid), {
+        displayName: clampString(displayName || 'Propietario', FIELD_LIMITS.displayName),
+        phone: clampString(ownerPhone, FIELD_LIMITS.phone),
+        notificationsEnabled,
+        updatedAt: serverTimestamp(),
+      });
+      onNotify('Perfil de propietario guardado en HUELLITAS.', 'success');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `users/${uid}`);
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const unreadCount = sightings.filter((s) => !s.isRead).length;
+  const lostCount = pets.filter((p) => p.status === 'lost').length;
+  const totalNfcWrites = pets.reduce((acc, p) => acc + (p.nfcWritesCount || 0), 0);
+
+  const filteredSightings = useMemo(() => {
+    return selectedPetFilter === 'all'
+      ? sightings
+      : sightings.filter((s) => s.petCode === selectedPetFilter);
+  }, [sightings, selectedPetFilter]);
+
+  const privateMapMarkers: MapMarkerItem[] = useMemo(() => {
+    const items: MapMarkerItem[] = [];
+    // Add home markers for filtered pets
+    const relevantPets =
+      selectedPetFilter === 'all'
+        ? pets
+        : pets.filter((p) => p.petCode === selectedPetFilter);
+
+    relevantPets.forEach((p) => {
+      const priv = petPrivates[p.petCode];
+      const lat = priv?.exactHomeLat ?? p.approxLat;
+      const lng = priv?.exactHomeLng ?? p.approxLng;
+      if (Number.isFinite(lat) && Number.isFinite(lng)) {
+        items.push({
+          id: `home-${p.petCode}`,
+          lat,
+          lng,
+          label: `Hogar de ${p.name}`,
+          sublabel: priv?.exactHomeAddress || 'Ubicación exacta privada',
+          kind: 'home',
+        });
+      }
+    });
+
+    // Chronological order for route numbering
+    const ordered = [...filteredSightings].reverse();
+    ordered.forEach((s, idx) => {
+      items.push({
+        id: s.id,
+        lat: s.exactLat,
+        lng: s.exactLng,
+        label: `${s.petName} · Avistamiento #${idx + 1}`,
+        sublabel: `${formatFullDate(s.createdAt)} · ${s.finderMessage || 'Sin nota'}`,
+        kind: 'sighting',
+        indexNumber: idx + 1,
+        accuracyMeters: s.accuracyMeters,
+      });
+    });
+
+    return items;
+  }, [pets, petPrivates, filteredSightings, selectedPetFilter]);
+
+  // Signed-out gate for Soy Dueño
+  if (!authReady) {
+    return (
+      <div className="max-w-4xl mx-auto px-5 py-20 text-center">
+        <div className="w-12 h-12 mx-auto rounded-2xl bg-[#E3ECE6] text-[#173F35] flex items-center justify-center animate-pulse mb-3">
+          <PawMark className="w-6 h-6" />
+        </div>
+        <p className="text-sm text-[#55665E]">Verificando sesión en HUELLITAS...</p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="max-w-5xl mx-auto px-5 md:px-8 py-14 md:py-20">
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="grid grid-cols-1 md:grid-cols-12 gap-8 items-stretch rounded-[2rem] overflow-hidden bg-white border border-[#E2DACB]"
+        >
+          <div className="md:col-span-6 p-8 md:p-11 flex flex-col justify-center">
+            <p className="text-xs font-medium text-[#5E8B76] mb-2">
+              Ingreso «Soy Dueño»
+            </p>
+            <h1 className="font-display text-3xl md:text-4xl font-semibold text-[#173F35] mb-3">
+              Protegé cada paseo de tu mascota
+            </h1>
+            <p className="text-sm text-[#55665E] leading-relaxed mb-7">
+              Iniciá sesión para registrar tus mascotas, generar sus códigos NFC y QR, activar
+              o pausar avisos automáticos y consultar el mapa privado exacto de avistamientos.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="px-6 py-3.5 rounded-2xl bg-[#173F35] text-[#FAF8F4] text-sm font-medium hover:bg-[#102E26] transition-colors cursor-pointer"
+              >
+                Iniciar sesión con Google
+              </button>
+            </div>
+          </div>
+          <div className="md:col-span-6 min-h-[260px] bg-[#EFEAE0] relative">
+            <SafeImage
+              src="/src/assets/images/owner_reunion_moment_1798487639877.jpg"
+              alt="Propietaria feliz abrazando a su perro con HUELLITAS"
+              className="w-full h-full object-cover md:absolute md:inset-0"
+            />
+          </div>
+        </motion.div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-7xl mx-auto px-5 md:px-8 py-8 md:py-12 pb-24">
+      <ReunionPawBurst active={celebrating} />
+
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-8">
+        <div>
+          <p className="text-xs font-medium text-[#5E8B76] mb-1">
+            Panel privado del propietario · HUELLITAS
+          </p>
+          <h1 className="font-display text-3xl md:text-4xl font-semibold text-[#173F35]">
+            Hola, {(displayName || user.displayName || 'familia').split(' ')[0]}
+          </h1>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setEditingPet(null);
+            setFormOpen(true);
+          }}
+          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#173F35] text-[#FAF8F4] text-sm font-medium hover:bg-[#102E26] active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <Plus className="w-4 h-4" />
+          <span>Registrar mi mascota</span>
+        </button>
+      </div>
+
+      {/* Metrics Strip (unboxed, clean hairline dividers, tabular numerals) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        {[
+          { label: 'Mascotas registradas', value: pets.length },
+          { label: 'Alertas activas', value: lostCount, alert: lostCount > 0 },
+          { label: 'Avistamientos sin leer', value: unreadCount, alert: unreadCount > 0 },
+          { label: 'Grabaciones NFC', value: totalNfcWrites },
+        ].map((metric) => (
+          <div
+            key={metric.label}
+            className="rounded-2xl bg-white border border-[#E2DACB] px-5 py-4"
+          >
+            <p className="text-xs text-[#55665E] mb-1">{metric.label}</p>
+            <p
+              className={`font-display text-2xl md:text-3xl font-semibold tabular-nums ${
+                metric.alert ? 'text-[#B45309]' : 'text-[#173F35]'
+              }`}
+            >
+              {metric.value}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      {/* Owner Tabs */}
+      <div className="flex items-center gap-1 p-1 rounded-2xl bg-[#EFEAE0] border border-[#E2DACB] w-full sm:w-fit mb-8 overflow-x-auto">
+        {(
+          [
+            { id: 'pets', label: 'Mis mascotas' },
+            {
+              id: 'sightings',
+              label: unreadCount > 0 ? `Mapa y avisos (${unreadCount})` : 'Mapa y avisos',
+            },
+            { id: 'profile', label: 'Mi perfil' },
+          ] as const
+        ).map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setTab(item.id)}
+            className={`relative px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              tab === item.id ? 'text-[#173F35]' : 'text-[#55665E] hover:text-[#173F35]'
+            }`}
+          >
+            {tab === item.id && (
+              <motion.span
+                layoutId="owner-tab-bg"
+                transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                className="absolute inset-0 rounded-xl bg-white shadow-sm"
+              />
+            )}
+            <span className="relative z-10">{item.label}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* TAB CONTENT */}
+      <AnimatePresence mode="wait">
+        {tab === 'pets' && (
+          <motion.div
+            key="owner-pets"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.22 }}
+          >
+            {loadingPets ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {[0, 1].map((i) => (
+                  <div
+                    key={i}
+                    className="h-80 rounded-3xl bg-[#EFEAE0]/70 border border-[#E2DACB] animate-pulse"
+                  />
+                ))}
+              </div>
+            ) : pets.length === 0 ? (
+              <div className="rounded-[2rem] bg-white border border-[#E2DACB] p-10 md:p-14 text-center">
+                <div className="w-16 h-16 mx-auto rounded-3xl bg-[#E3ECE6] text-[#173F35] flex items-center justify-center mb-5">
+                  <PawMark className="w-8 h-8" />
+                </div>
+                <h2 className="font-display text-2xl font-semibold text-[#173F35] mb-2">
+                  Todavía no registraste mascotas
+                </h2>
+                <p className="text-sm text-[#55665E] max-w-md mx-auto mb-7">
+                  Creá la primera ficha en HUELLITAS para obtener su código único, código QR y
+                  enlace listo para grabar en su collar NFC.
+                </p>
+                <div className="flex flex-wrap justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingPet(null);
+                      setFormOpen(true);
+                    }}
+                    className="px-6 py-3 rounded-2xl bg-[#173F35] text-[#FAF8F4] text-sm font-medium hover:bg-[#102E26] cursor-pointer"
+                  >
+                    Registrar mi primera mascota
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleCreateQuickSample()}
+                    className="px-5 py-3 rounded-2xl border border-[#E2DACB] bg-[#FAF8F4] text-[#173F35] text-sm font-medium hover:bg-[#EFEAE0] cursor-pointer"
+                  >
+                    Crear ejemplo rápido (Milo)
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {pets.map((pet) => (
+                  <motion.article
+                    key={pet.petCode}
+                    layout
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="rounded-3xl overflow-hidden bg-white border border-[#E2DACB] flex flex-col"
+                  >
+                    <div className="aspect-[4/3] w-full overflow-hidden bg-[#EFEAE0] relative">
+                      <SafeImage
+                        src={pet.photoUrl}
+                        alt={`Fotografía de ${pet.name}`}
+                        className="w-full h-full object-cover"
+                        fallbackLabel={pet.name}
+                      />
+                    </div>
+                    <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                      <div>
+                        <div className="flex items-baseline justify-between gap-2 mb-1">
+                          <h3 className="font-display text-2xl font-semibold text-[#173F35] truncate">
+                            {pet.name}
+                          </h3>
+                          <span
+                            className={`text-xs font-semibold whitespace-nowrap shrink-0 ${
+                              pet.status === 'lost' ? 'text-[#B45309]' : 'text-[#5E8B76]'
+                            }`}
+                          >
+                            {PET_STATUS_LABELS[pet.status]}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#55665E] mb-2">
+                          {SPECIES_LABELS[pet.species]} · {SIZE_LABELS[pet.size]}
+                          {pet.breed ? ` · ${pet.breed}` : ''}
+                        </p>
+                        <p className="font-mono text-[11px] text-[#5E8B76]">
+                          Código: {pet.petCode}
+                        </p>
+                      </div>
+
+                      {/* Status Selector */}
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#EFEAE0]">
+                          {(['safe', 'lost', 'reunited'] as PetStatus[]).map((st) => (
+                            <button
+                              key={st}
+                              type="button"
+                              onClick={() => void handleUpdateStatus(pet, st)}
+                              className={`py-1.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                                pet.status === st
+                                  ? st === 'lost'
+                                    ? 'bg-[#B45309] text-white'
+                                    : 'bg-[#173F35] text-white'
+                                  : 'text-[#55665E] hover:text-[#173F35]'
+                              }`}
+                            >
+                              {PET_STATUS_LABELS[st]}
+                            </button>
+                          ))}
+                        </div>
+
+                        {/* Actions */}
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setNfcPet(pet)}
+                            className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#E3ECE6] text-[#173F35] text-xs font-medium hover:bg-[#D5E3DA] cursor-pointer"
+                          >
+                            <QrCode className="w-3.5 h-3.5" />
+                            <span>NFC y QR</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onSimulateScan(pet.petCode)}
+                            className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-[#E2DACB] text-[#173F35] text-xs font-medium hover:bg-[#EFEAE0] cursor-pointer"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            <span>Ver ficha</span>
+                          </button>
+                        </div>
+
+                        <div className="flex items-center justify-between pt-3 border-t border-[#EFEAE0] text-xs">
+                          <button
+                            type="button"
+                            onClick={() => void handleToggleAlerts(pet)}
+                            className="inline-flex items-center gap-1.5 text-[#55665E] hover:text-[#173F35] cursor-pointer"
+                          >
+                            {pet.alertsEnabled ? (
+                              <>
+                                <Bell className="w-3.5 h-3.5 text-[#173F35]" />
+                                <span>Avisos activos</span>
+                              </>
+                            ) : (
+                              <>
+                                <BellOff className="w-3.5 h-3.5 text-[#B45309]" />
+                                <span>Avisos pausados</span>
+                              </>
+                            )}
+                          </button>
+
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingPet(pet);
+                                setFormOpen(true);
+                              }}
+                              aria-label={`Editar ${pet.name}`}
+                              className="p-2 rounded-lg text-[#55665E] hover:bg-[#EFEAE0] hover:text-[#173F35] cursor-pointer"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeletePet(pet)}
+                              aria-label={`Eliminar ${pet.name}`}
+                              className="p-2 rounded-lg text-[#55665E] hover:bg-[#FEF3E2] hover:text-[#9A3412] cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </motion.article>
+                ))}
+              </div>
+            )}
+          </motion.div>
+        )}
+
+        {tab === 'sightings' && (
+          <motion.div
+            key="owner-sightings"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.22 }}
+            className="grid grid-cols-1 lg:grid-cols-12 gap-6"
+          >
+            <div className="lg:col-span-7 bg-white border border-[#E2DACB] rounded-[2rem] p-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                <div>
+                  <h2 className="font-display text-xl font-semibold text-[#173F35]">
+                    Mapa privado exacto
+                  </h2>
+                  <p className="text-xs text-[#55665E]">
+                    Solo visible para vos. Incluye ubicación exacta del hogar y cada escaneo GPS.
+                  </p>
+                </div>
+                {pets.length > 0 && (
+                  <select
+                    value={selectedPetFilter}
+                    onChange={(e) => setSelectedPetFilter(e.target.value)}
+                    aria-label="Filtrar por mascota"
+                    className="h-9 px-3 rounded-xl border border-[#E2DACB] bg-[#FAF8F4] text-xs text-[#173F35]"
+                  >
+                    <option value="all">Todas las mascotas</option>
+                    {pets.map((p) => (
+                      <option key={p.petCode} value={p.petCode}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              <HuellitasMap
+                center={
+                  filteredSightings[0]
+                    ? { lat: filteredSightings[0].exactLat, lng: filteredSightings[0].exactLng }
+                    : pets[0]
+                    ? {
+                        lat: petPrivates[pets[0].petCode]?.exactHomeLat ?? pets[0].approxLat,
+                        lng: petPrivates[pets[0].petCode]?.exactHomeLng ?? pets[0].approxLng,
+                      }
+                    : DEFAULT_MAP_CENTER
+                }
+                zoom={14}
+                mode="private"
+                markers={privateMapMarkers}
+                selectedId={selectedSightingId}
+                onSelectMarker={(id) => setSelectedSightingId(id)}
+                heightClass="h-[380px]"
+              />
+            </div>
+
+            <div className="lg:col-span-5 bg-white border border-[#E2DACB] rounded-[2rem] p-6 flex flex-col max-h-[500px]">
+              <h3 className="font-display text-xl font-semibold text-[#173F35] mb-4">
+                Historial de avistamientos
+              </h3>
+              {filteredSightings.length === 0 ? (
+                <div className="flex-1 flex flex-col items-center justify-center text-center py-10">
+                  <MapPin className="w-8 h-8 text-[#5E8B76]/60 mb-3" />
+                  <p className="text-sm font-medium text-[#173F35] mb-1">
+                    Sin avistamientos todavía
+                  </p>
+                  <p className="text-xs text-[#55665E] max-w-xs">
+                    Cuando alguien escanee el collar y conceda permiso de ubicación, aparecerá
+                    aquí en tiempo real.
+                  </p>
+                </div>
+              ) : (
+                <ul className="space-y-3 overflow-y-auto pr-1">
+                  {filteredSightings.map((s) => {
+                    const wa = sanitizePhoneForWhatsApp(s.finderPhone);
+                    return (
+                      <li
+                        key={s.id}
+                        onClick={() => {
+                          setSelectedSightingId(s.id);
+                          void handleMarkSightingRead(s);
+                        }}
+                        className={`rounded-2xl border p-4 transition-colors cursor-pointer ${
+                          selectedSightingId === s.id
+                            ? 'border-[#173F35] bg-[#E3ECE6]/45'
+                            : !s.isRead
+                            ? 'border-[#E7C28D] bg-[#FEF3E2]/55'
+                            : 'border-[#EFEAE0] bg-[#FAF8F4]'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2 mb-1">
+                          <span className="text-sm font-semibold text-[#173F35]">
+                            {s.petName}
+                            {!s.isRead && (
+                              <span className="ml-2 text-[11px] font-medium text-[#B45309]">
+                                · Nuevo
+                              </span>
+                            )}
+                          </span>
+                          <span className="text-[11px] text-[#55665E] whitespace-nowrap">
+                            {formatRelativeDate(s.createdAt)}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#1E2B26] leading-relaxed mb-2">
+                          {s.finderMessage || 'Avistamiento automático mediante GPS.'}
+                        </p>
+                        <p className="font-mono text-[10px] text-[#55665E] tabular-nums mb-2">
+                          {s.exactLat.toFixed(5)}, {s.exactLng.toFixed(5)} · ±{Math.round(s.accuracyMeters)}m · {s.source.toUpperCase()}
+                        </p>
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E2DACB]/70">
+                          <div className="flex items-center gap-2 text-xs">
+                            {s.finderPhone && (
+                              <>
+                                <a
+                                  href={`tel:${s.finderPhone}`}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="inline-flex items-center gap-1 text-[#173F35] font-medium hover:underline"
+                                >
+                                  <Phone className="w-3 h-3" />
+                                  <span>{s.finderName || 'Llamar'}</span>
+                                </a>
+                                {wa && (
+                                  <a
+                                    href={`https://wa.me/${wa}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="inline-flex items-center gap-1 text-[#5E8B76] font-medium hover:underline"
+                                  >
+                                    <MessageCircle className="w-3 h-3" />
+                                    <span>WhatsApp</span>
+                                  </a>
+                                )}
+                              </>
+                            )}
+                            {!s.isRead && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void handleMarkSightingRead(s);
+                                }}
+                                className="inline-flex items-center gap-1 text-[#5E8B76] hover:text-[#173F35] cursor-pointer"
+                              >
+                                <Check className="w-3 h-3" />
+                                <span>Leído</span>
+                              </button>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleDeleteSighting(s);
+                            }}
+                            aria-label="Eliminar avistamiento"
+                            className="p-1.5 text-[#55665E] hover:text-[#9A3412] cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </motion.div>
+        )}
+
+        {tab === 'profile' && (
+          <motion.div
+            key="owner-profile"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.22 }}
+            className="max-w-xl bg-white border border-[#E2DACB] rounded-[2rem] p-7 space-y-6"
+          >
+            <div>
+              <h2 className="font-display text-2xl font-semibold text-[#173F35] mb-1">
+                Tu cuenta de propietario
+              </h2>
+              <p className="text-xs text-[#55665E]">{profile?.email || user.email}</p>
+            </div>
+
+            <form onSubmit={handleSaveProfile} className="space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-[#173F35] mb-1">
+                  Nombre visible
+                </label>
+                <input
+                  type="text"
+                  maxLength={FIELD_LIMITS.displayName}
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  className="w-full h-11 px-4 rounded-xl border border-[#D4CBB9] bg-[#FAF8F4] text-sm focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#173F35] mb-1">
+                  Teléfono privado principal
+                </label>
+                <input
+                  type="tel"
+                  maxLength={FIELD_LIMITS.phone}
+                  value={ownerPhone}
+                  onChange={(e) => setOwnerPhone(e.target.value)}
+                  placeholder="+54 9 11 ..."
+                  className="w-full h-11 px-4 rounded-xl border border-[#D4CBB9] bg-[#FAF8F4] text-sm focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
+                />
+              </div>
+              <label className="flex items-center gap-2.5 text-sm text-[#1E2B26] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={notificationsEnabled}
+                  onChange={(e) => setNotificationsEnabled(e.target.checked)}
+                  className="rounded border-[#173F35]"
+                />
+                <span>Recibir avisos de avistamientos en HUELLITAS</span>
+              </label>
+
+              <button
+                type="submit"
+                disabled={savingProfile}
+                className="px-6 py-2.5 rounded-xl bg-[#173F35] text-[#FAF8F4] text-sm font-medium hover:bg-[#102E26] disabled:opacity-60 cursor-pointer"
+              >
+                {savingProfile ? 'Guardando...' : 'Guardar perfil'}
+              </button>
+            </form>
+
+            <div className="pt-5 border-t border-[#EFEAE0] flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs text-[#55665E]">
+                <ShieldCheck className="w-4 h-4 text-[#5E8B76]" />
+                <span>Tus datos privados están aislados con reglas seguras.</span>
+              </div>
+              <PWAInstallButton compact />
+            </div>
+
+            <div className="pt-4 border-t border-[#EFEAE0]">
+              <button
+                type="button"
+                onClick={() => void logOut()}
+                className="inline-flex items-center gap-2 text-sm text-[#9A3412] hover:underline cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Cerrar sesión</span>
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Modals */}
+      <PetFormModal
+        open={formOpen}
+        ownerId={user.uid}
+        defaultContactName={displayName || user.displayName || ''}
+        defaultContactEmail={user.email || ''}
+        editingPet={editingPet}
+        editingPrivate={editingPet ? petPrivates[editingPet.petCode] || null : null}
+        onClose={() => {
+          setFormOpen(false);
+          setEditingPet(null);
+        }}
+        onSave={handleSavePet}
+        onNotify={onNotify}
+      />
+
+      <NfcQrModal
+        pet={nfcPet}
+        onClose={() => setNfcPet(null)}
+        onNfcWritten={handleIncrementNfcWrite}
+        onSimulateScan={onSimulateScan}
+        onNotify={onNotify}
+      />
+
+      {/* In-app Delete Confirmation Modal (never window.confirm) */}
+      <AnimatePresence>
+        {confirmDeletePet && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+            onClick={() => setConfirmDeletePet(null)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, y: 12 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm rounded-3xl bg-[#FAF8F4] border border-[#E2DACB] p-6 shadow-xl"
+            >
+              <h3 className="font-display text-xl font-semibold text-[#173F35] mb-2">
+                Eliminar a {confirmDeletePet.name}
+              </h3>
+              <p className="text-sm text-[#55665E] leading-relaxed mb-6">
+                Se borrará su ficha pública NFC y su información privada. Esta acción no se
+                puede deshacer.
+              </p>
+              <div className="flex justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeletePet(null)}
+                  className="px-4 py-2 rounded-xl border border-[#E2DACB] bg-white text-sm text-[#55665E] cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleConfirmDeletePet()}
+                  className="px-4 py-2 rounded-xl bg-[#9A3412] text-white text-sm font-medium hover:bg-[#7C2D12] cursor-pointer"
+                >
+                  Eliminar registro
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

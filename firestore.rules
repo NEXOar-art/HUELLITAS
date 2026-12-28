@@ -1,0 +1,320 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global hardened helper primitives
+    // ---------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPetCode(code) {
+      return code is string && code.size() >= 4 && code.size() <= 32 && code.matches('^[A-Z0-9\\-]+$');
+    }
+
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidLat(lat) {
+      return (lat is int || lat is float) && lat >= -90 && lat <= 90;
+    }
+
+    function isValidLng(lng) {
+      return (lng is int || lng is float) && lng >= -180 && lng <= 180;
+    }
+
+    // ---------------------------------------------------------
+    // Validation Blueprints (Anti-Update-Gap)
+    // ---------------------------------------------------------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'notificationsEnabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'phone', 'notificationsEnabled', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isStr(data.displayName, 1, 80)
+        && isStr(data.email, 3, 120)
+        && (!('phone' in data) || isStr(data.phone, 0, 40))
+        && data.notificationsEnabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPet(data) {
+      return data.keys().hasAll([
+          'petCode', 'ownerId', 'name', 'species', 'breed', 'age', 'color', 'size',
+          'traits', 'careNotes', 'photoUrl', 'publicContactName', 'publicContactPhone',
+          'publicContactEmail', 'shareContactPublicly', 'status', 'alertsEnabled',
+          'approxAreaName', 'approxLat', 'approxLng', 'rewardNote', 'nfcWritesCount',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'petCode', 'ownerId', 'name', 'species', 'breed', 'age', 'color', 'size',
+          'traits', 'careNotes', 'photoUrl', 'publicContactName', 'publicContactPhone',
+          'publicContactEmail', 'shareContactPublicly', 'status', 'alertsEnabled',
+          'approxAreaName', 'approxLat', 'approxLng', 'rewardNote', 'nfcWritesCount',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidPetCode(data.petCode)
+        && isValidId(data.ownerId)
+        && isStr(data.name, 1, 60)
+        && data.species in ['perro', 'gato', 'otro']
+        && isStr(data.breed, 0, 60)
+        && isStr(data.age, 0, 30)
+        && isStr(data.color, 0, 60)
+        && data.size in ['pequeño', 'mediano', 'grande']
+        && isStr(data.traits, 0, 400)
+        && isStr(data.careNotes, 0, 500)
+        && isStr(data.photoUrl, 0, 500)
+        && isStr(data.publicContactName, 0, 80)
+        && isStr(data.publicContactPhone, 0, 40)
+        && isStr(data.publicContactEmail, 0, 120)
+        && data.shareContactPublicly is bool
+        && data.status in ['safe', 'lost', 'reunited']
+        && data.alertsEnabled is bool
+        && isStr(data.approxAreaName, 0, 100)
+        && isValidLat(data.approxLat)
+        && isValidLng(data.approxLng)
+        && isStr(data.rewardNote, 0, 160)
+        && (data.nfcWritesCount is int || data.nfcWritesCount is float)
+        && data.nfcWritesCount >= 0
+        && data.nfcWritesCount <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPetPrivate(data) {
+      return data.keys().hasAll([
+          'petCode', 'ownerId', 'exactHomeAddress', 'exactHomeLat', 'exactHomeLng',
+          'microchipId', 'vetName', 'vetPhone', 'privateNotes', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'petCode', 'ownerId', 'exactHomeAddress', 'exactHomeLat', 'exactHomeLng',
+          'microchipId', 'vetName', 'vetPhone', 'privateNotes', 'updatedAt'
+        ])
+        && isValidPetCode(data.petCode)
+        && isValidId(data.ownerId)
+        && isStr(data.exactHomeAddress, 0, 200)
+        && isValidLat(data.exactHomeLat)
+        && isValidLng(data.exactHomeLng)
+        && isStr(data.microchipId, 0, 60)
+        && isStr(data.vetName, 0, 100)
+        && isStr(data.vetPhone, 0, 40)
+        && isStr(data.privateNotes, 0, 500)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicSighting(data) {
+      return data.keys().hasAll([
+          'petCode', 'approxLat', 'approxLng', 'zoneLabel', 'source', 'finderNote', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'petCode', 'approxLat', 'approxLng', 'zoneLabel', 'source', 'finderNote', 'createdAt'
+        ])
+        && isValidPetCode(data.petCode)
+        && isValidLat(data.approxLat)
+        && isValidLng(data.approxLng)
+        && isStr(data.zoneLabel, 0, 100)
+        && data.source in ['nfc', 'qr', 'web']
+        && isStr(data.finderNote, 0, 300)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPrivateSighting(data) {
+      return data.keys().hasAll([
+          'petCode', 'petName', 'ownerId', 'exactLat', 'exactLng', 'accuracyMeters',
+          'zoneLabel', 'source', 'finderName', 'finderPhone', 'finderMessage',
+          'isRead', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'petCode', 'petName', 'ownerId', 'exactLat', 'exactLng', 'accuracyMeters',
+          'zoneLabel', 'source', 'finderName', 'finderPhone', 'finderMessage',
+          'isRead', 'createdAt'
+        ])
+        && isValidPetCode(data.petCode)
+        && isStr(data.petName, 1, 60)
+        && isValidId(data.ownerId)
+        && isValidLat(data.exactLat)
+        && isValidLng(data.exactLng)
+        && (data.accuracyMeters is int || data.accuracyMeters is float)
+        && data.accuracyMeters >= 0
+        && data.accuracyMeters <= 100000
+        && isStr(data.zoneLabel, 0, 100)
+        && data.source in ['nfc', 'qr', 'web']
+        && isStr(data.finderName, 0, 80)
+        && isStr(data.finderPhone, 0, 40)
+        && isStr(data.finderMessage, 0, 400)
+        && data.isRead is bool
+        && data.createdAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // Users (Private owner profile)
+    // ---------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && request.auth.uid == userId
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'notificationsEnabled', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // ---------------------------------------------------------
+    // Pets (Public NFC/QR profiles; no exact home address/GPS)
+    // ---------------------------------------------------------
+    match /pets/{petCode} {
+      allow get: if isValidPetCode(petCode);
+      allow list: if resource.data.status == 'lost'
+        || (isSignedIn() && resource.data.ownerId == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidPetCode(petCode)
+        && isValidPet(incoming())
+        && incoming().petCode == petCode
+        && incoming().ownerId == request.auth.uid
+        && incoming().nfcWritesCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidPetCode(petCode)
+        && isValidPet(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().petCode == existing().petCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Update pet profile details & contact privacy
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'species', 'breed', 'age', 'color', 'size', 'traits',
+            'careNotes', 'photoUrl', 'publicContactName', 'publicContactPhone',
+            'publicContactEmail', 'shareContactPublicly', 'approxAreaName',
+            'approxLat', 'approxLng', 'rewardNote', 'updatedAt'
+          ])
+          // Action 2: Update status (safe / lost / reunited) or alerts toggle
+          || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'alertsEnabled', 'rewardNote', 'updatedAt'])
+          // Action 3: Record NFC tag write count increment
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['nfcWritesCount', 'updatedAt'])
+            && incoming().nfcWritesCount == existing().nfcWritesCount + 1
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidPetCode(petCode)
+        && existing().ownerId == request.auth.uid;
+
+      // Subcollection: approximate public sightings
+      match /publicSightings/{sightingId} {
+        allow get: if isValidPetCode(petCode) && isValidId(sightingId);
+        allow list: if isValidPetCode(petCode);
+        allow create: if isValidPetCode(petCode)
+          && isValidId(sightingId)
+          && isValidPublicSighting(incoming())
+          && incoming().petCode == petCode
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/pets/$(petCode))
+          && get(/databases/$(database)/documents/pets/$(petCode)).data.alertsEnabled == true;
+        allow update: if false;
+        allow delete: if isVerifiedUser()
+          && isValidPetCode(petCode)
+          && isValidId(sightingId)
+          && exists(/databases/$(database)/documents/pets/$(petCode))
+          && get(/databases/$(database)/documents/pets/$(petCode)).data.ownerId == request.auth.uid;
+      }
+    }
+
+    // ---------------------------------------------------------
+    // PetPrivate (Exact home coordinates & PII — owner only)
+    // ---------------------------------------------------------
+    match /petPrivate/{petCode} {
+      allow get: if isSignedIn() && isValidPetCode(petCode) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidPetCode(petCode)
+        && isValidPetPrivate(incoming())
+        && incoming().petCode == petCode
+        && incoming().ownerId == request.auth.uid
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/pets/$(petCode))
+        && getAfter(/databases/$(database)/documents/pets/$(petCode)).data.ownerId == request.auth.uid;
+      allow update: if isVerifiedUser()
+        && isValidPetCode(petCode)
+        && isValidPetPrivate(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().petCode == existing().petCode
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'exactHomeAddress', 'exactHomeLat', 'exactHomeLng', 'microchipId',
+          'vetName', 'vetPhone', 'privateNotes', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser()
+        && isValidPetCode(petCode)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // ---------------------------------------------------------
+    // PrivateSightings (Exact GPS + finder info — owner only)
+    // ---------------------------------------------------------
+    match /privateSightings/{sightingId} {
+      allow get: if isSignedIn() && isValidId(sightingId) && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(sightingId)
+        && isValidPrivateSighting(incoming())
+        && incoming().createdAt == request.time
+        && incoming().isRead == false
+        && exists(/databases/$(database)/documents/pets/$(incoming().petCode))
+        && get(/databases/$(database)/documents/pets/$(incoming().petCode)).data.alertsEnabled == true
+        && get(/databases/$(database)/documents/pets/$(incoming().petCode)).data.ownerId == incoming().ownerId;
+      allow update: if isVerifiedUser()
+        && isValidId(sightingId)
+        && isValidPrivateSighting(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().petCode == existing().petCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+      allow delete: if isVerifiedUser()
+        && isValidId(sightingId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

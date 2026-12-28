@@ -1,0 +1,6 @@
+{
+  "name": "HUELLITAS",
+  "description": "Cada huella merece volver a casa. Plataforma web para identificación y recuperación de mascotas perdidas con tecnología NFC, códigos QR, geolocalización y mapas interactivos.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

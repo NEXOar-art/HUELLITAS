@@ -171,7 +171,7 @@ export function HuellitasMap({
   const handleZoomToFinder = useCallback(() => {
     const map = mapRef.current;
     if (!map || !focusTarget) return;
-    const targetZoom = mode === 'public' ? 16 : 18;
+    const targetZoom = mode === 'public' ? 16 : 19;
     map.flyTo([focusTarget.lat, focusTarget.lng], targetZoom, { duration: 0.8 });
     const layerRef = leafletMarkersRef.current.get(focusTarget.id);
     if (layerRef && typeof layerRef.openPopup === 'function') {
@@ -255,11 +255,11 @@ export function HuellitasMap({
           sightingPath.push(latlng);
           if (m.accuracyMeters && m.accuracyMeters > 0) {
             L.circle(latlng, {
-              radius: Math.min(250, Math.max(15, m.accuracyMeters)),
-              color: '#B45309',
+              radius: Math.min(250, Math.max(3, m.accuracyMeters)),
+              color: m.accuracyMeters <= 15 ? '#173F35' : '#B45309',
               weight: m.pulsing ? 1.5 : 1,
               opacity: m.pulsing ? 0.65 : 0.45,
-              fillColor: '#B45309',
+              fillColor: m.accuracyMeters <= 15 ? '#5E8B76' : '#B45309',
               fillOpacity: m.pulsing ? 0.14 : 0.08,
             }).addTo(layer);
           }
@@ -274,13 +274,17 @@ export function HuellitasMap({
           ),
           zIndexOffset: m.pulsing ? 1000 : isSelected ? 500 : 0,
         });
+        const precisionText =
+          m.accuracyMeters && m.accuracyMeters > 0
+            ? ` · ±${Math.round(m.accuracyMeters)}m`
+            : '';
         const popupHtml = `
-          <div style="font-family:'Plus Jakarta Sans',sans-serif;min-width:170px;">
+          <div style="font-family:'Plus Jakarta Sans',sans-serif;min-width:180px;">
             <strong style="color:#173F35;font-size:13px;">${escapeHtml(m.label)}</strong>
-            ${m.pulsing ? `<div style="color:#B45309;font-size:10px;font-weight:600;margin-top:2px;">GPS conectado en el mapa</div>` : ''}
+            ${m.pulsing ? `<div style="color:#B45309;font-size:10px;font-weight:600;margin-top:2px;">GPS conectado en el mapa${escapeHtml(precisionText)}</div>` : ''}
             ${m.sublabel ? `<div style="color:#55665E;font-size:11px;margin-top:3px;">${escapeHtml(m.sublabel)}</div>` : ''}
             <div style="color:#55665E;font-size:10px;font-family:'IBM Plex Mono',monospace;margin-top:5px;">
-              ${m.lat.toFixed(5)}, ${m.lng.toFixed(5)}
+              ${m.lat.toFixed(6)}, ${m.lng.toFixed(6)}${!m.pulsing ? escapeHtml(precisionText) : ''}
             </div>
           </div>
         `;

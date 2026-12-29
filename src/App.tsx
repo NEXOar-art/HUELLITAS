@@ -45,10 +45,18 @@ export default function App() {
 
   // Sync Firebase Auth state
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (nextUser) => {
-      setUser(nextUser);
-      setAuthReady(true);
-    });
+    const unsub = onAuthStateChanged(
+      auth,
+      (nextUser) => {
+        setUser(nextUser);
+        setAuthReady(true);
+      },
+      (err) => {
+        console.error('HUELLITAS Auth error:', err);
+        setUser(null);
+        setAuthReady(true);
+      }
+    );
     return unsub;
   }, []);
 

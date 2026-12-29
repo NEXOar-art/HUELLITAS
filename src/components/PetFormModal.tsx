@@ -4,6 +4,7 @@ import { CheckCircle2, MapPin, RefreshCw, Upload, X } from 'lucide-react';
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import { findNextAvailableCode, isOfficialCode } from '../lib/codes';
 import { db } from '../lib/firebase';
+import { captureHighAccuracyPosition, getAccuracyLabel } from '../lib/geolocation';
 import { PET_PHOTO_DOC_PREFIX, uploadPetPhoto } from '../lib/storage';
 import {
   clampString,
@@ -107,6 +108,7 @@ export function PetFormModal({
   const [pendingPhotoDataUrl, setPendingPhotoDataUrl] = useState<string | undefined>(undefined);
   const [codeStatus, setCodeStatus] = useState<'idle' | 'checking' | 'available' | 'taken' | 'invalid'>('idle');
   const [uploading, setUploading] = useState(false);
+  const [calibratingGps, setCalibratingGps] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -230,21 +232,29 @@ export function PetFormModal({
     }
   };
 
-  const handleUseMyGps = () => {
-    if (!navigator.geolocation) {
+  const handleUseMyGps = async () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
       onNotify('Tu navegador no admite geolocalización.', 'warning');
       return;
     }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setHomeCoords({
-          lat: Number(pos.coords.latitude.toFixed(6)),
-          lng: Number(pos.coords.longitude.toFixed(6)),
-        });
-        onNotify('Ubicación del hogar fijada en el mapa privado.', 'success');
-      },
-      () => onNotify('No pudimos obtener tu ubicación. Tocá directamente el mapa.', 'warning')
-    );
+    setCalibratingGps(true);
+    const res = await captureHighAccuracyPosition({
+      targetAccuracyMeters: 12,
+      maxWaitMs: 7500,
+    });
+    setCalibratingGps(false);
+    if (res.ok) {
+      setHomeCoords({
+        lat: res.fix.lat,
+        lng: res.fix.lng,
+      });
+      onNotify(
+        `Ubicación del hogar fijada (±${res.fix.accuracy} m · ${getAccuracyLabel(res.fix.accuracy)}).`,
+        'success'
+      );
+    } else {
+      onNotify('No pudimos obtener tu ubicación GPS exacta. Tocá directamente el mapa.', 'warning');
+    }
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -675,11 +685,12 @@ export function PetFormModal({
                   </div>
                   <button
                     type="button"
-                    onClick={handleUseMyGps}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E3ECE6] text-[#173F35] text-xs font-medium hover:bg-[#D5E3DA] shrink-0 cursor-pointer"
+                    disabled={calibratingGps}
+                    onClick={() => void handleUseMyGps()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E3ECE6] text-[#173F35] text-xs font-medium hover:bg-[#D5E3DA] disabled:opacity-65 shrink-0 cursor-pointer"
                   >
                     <MapPin className="w-3.5 h-3.5" />
-                    <span>Usar mi GPS</span>
+                    <span>{calibratingGps ? 'Calibrando GPS...' : 'Usar mi GPS exacto'}</span>
                   </button>
                 </div>
 

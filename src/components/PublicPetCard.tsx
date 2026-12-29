@@ -20,8 +20,9 @@ import {
   ShieldCheck,
   SmartphoneNfc,
 } from 'lucide-react';
-import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { captureHighAccuracyPosition, getAccuracyLabel } from '../lib/geolocation';
 import {
   clampString,
   DEMO_PET,
@@ -70,9 +71,11 @@ export function PublicPetCard({
   const [notFound, setNotFound] = useState(false);
 
   const [geoState, setGeoState] = useState<GeoState>('idle');
+  const [liveAccuracy, setLiveAccuracy] = useState<number | null>(null);
   const [lastCoords, setLastCoords] = useState<{ lat: number; lng: number; accuracy: number } | null>(null);
   const [connectedSightingId, setConnectedSightingId] = useState<string | null>(null);
   const autoRequestedRef = useRef<string | null>(null);
+  const geoAbortRef = useRef<AbortController | null>(null);
 
   // Optional follow-up note/contact sent privately to owner
   const [finderName, setFinderName] = useState('');
@@ -148,122 +151,152 @@ export function PublicPetCard({
     };
   }, [petCode, isDemo]);
 
-  // Automatic geolocation permission request and auto-registration without extra button
+  const runHighAccuracyCapture = useCallback(
+    async (targetPet: Pet) => {
+      if (!targetPet.alertsEnabled) {
+        setGeoState('paused');
+        return;
+      }
+      if (typeof navigator === 'undefined' || !navigator.geolocation) {
+        setGeoState('unavailable');
+        return;
+      }
+
+      geoAbortRef.current?.abort();
+      const controller = new AbortController();
+      geoAbortRef.current = controller;
+
+      setGeoState('requesting');
+      setLiveAccuracy(null);
+
+      const res = await captureHighAccuracyPosition({
+        targetAccuracyMeters: 12,
+        maxWaitMs: 8000,
+        signal: controller.signal,
+        onProgress: (partial) => {
+          setLiveAccuracy(Math.round(partial.accuracy));
+        },
+      });
+
+      if (controller.signal.aborted) return;
+
+      if (!res.ok) {
+        setGeoState(res.reason === 'unavailable' ? 'unavailable' : 'denied');
+        return;
+      }
+
+      const { lat: exactLat, lng: exactLng, accuracy } = res.fix;
+      const approx = jitterCoordinates(exactLat, exactLng);
+      setLiveAccuracy(accuracy);
+      setLastCoords({ lat: exactLat, lng: exactLng, accuracy });
+
+      if (isDemo) {
+        const demoSighting: PublicSighting = {
+          id: generateId('demo'),
+          petCode: DEMO_PET_CODE,
+          approxLat: approx.lat,
+          approxLng: approx.lng,
+          zoneLabel: 'Ubicación de prueba (modo interactivo)',
+          source,
+          finderNote: `Avistamiento simulado · precisión GPS ±${accuracy}m.`,
+          active: true,
+          createdAt: Timestamp.now(),
+        };
+        setSightings((prev) =>
+          prev.some((item) => item.id === demoSighting.id)
+            ? prev
+            : [demoSighting, ...prev]
+        );
+        setConnectedSightingId(demoSighting.id);
+        setGeoState('registered');
+        onNotify(`GPS calibrado (±${accuracy}m) en el mapa aproximado.`, 'success');
+        return;
+      }
+
+      const sightingId = generateId('av');
+      try {
+        const batch = writeBatch(db);
+        batch.set(doc(db, 'pets', targetPet.petCode, 'publicSightings', sightingId), {
+          petCode: targetPet.petCode,
+          approxLat: approx.lat,
+          approxLng: approx.lng,
+          zoneLabel: clampString(
+            targetPet.approxAreaName || 'Zona cercana reportada',
+            FIELD_LIMITS.zoneLabel
+          ),
+          source,
+          finderNote: 'Avistamiento registrado automáticamente al escanear.',
+          active: true,
+          createdAt: serverTimestamp(),
+        });
+        batch.set(doc(db, 'privateSightings', sightingId), {
+          petCode: targetPet.petCode,
+          petName: clampString(targetPet.name, FIELD_LIMITS.petName),
+          ownerId: targetPet.ownerId,
+          exactLat,
+          exactLng,
+          accuracyMeters: Math.max(1, Math.min(100000, accuracy)),
+          zoneLabel: clampString(
+            targetPet.approxAreaName || 'Avistamiento directo',
+            FIELD_LIMITS.zoneLabel
+          ),
+          source,
+          finderName: '',
+          finderPhone: '',
+          finderMessage: `Avistamiento automático de alta precisión (±${accuracy}m · ${getAccuracyLabel(accuracy)}).`,
+          isRead: false,
+          active: true,
+          createdAt: serverTimestamp(),
+        });
+        await batch.commit();
+
+        setSightings((prev) => {
+          if (prev.some((item) => item.id === sightingId)) {
+            return prev;
+          }
+          return [
+            {
+              id: sightingId,
+              petCode: targetPet.petCode,
+              approxLat: approx.lat,
+              approxLng: approx.lng,
+              zoneLabel: targetPet.approxAreaName || 'Zona cercana reportada',
+              source,
+              finderNote: 'Avistamiento registrado automáticamente al escanear.',
+              active: true,
+              createdAt: Timestamp.now(),
+            },
+            ...prev,
+          ];
+        });
+        setConnectedSightingId(sightingId);
+        setGeoState('registered');
+        onNotify(
+          `¡Gracias! Registramos a ${targetPet.name} con precisión GPS ±${accuracy}m.`,
+          'success'
+        );
+      } catch (err) {
+        setGeoState('denied');
+        try {
+          handleFirestoreError(err, OperationType.CREATE, `privateSightings/${sightingId}`);
+        } catch {
+          onNotify('No pudimos guardar el avistamiento automático en este momento.', 'warning');
+        }
+      }
+    },
+    [isDemo, source, onNotify]
+  );
+
+  // Automatic high-accuracy geolocation capture on open
   useEffect(() => {
     if (!pet) return;
     if (autoRequestedRef.current === pet.petCode) return;
     autoRequestedRef.current = pet.petCode;
-
-    if (!pet.alertsEnabled) {
-      setGeoState('paused');
-      return;
-    }
-
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setGeoState('unavailable');
-      return;
-    }
-
-    setGeoState('requesting');
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        const exactLat = Number(position.coords.latitude.toFixed(6));
-        const exactLng = Number(position.coords.longitude.toFixed(6));
-        const accuracy = Math.round(position.coords.accuracy || 0);
-        const approx = jitterCoordinates(exactLat, exactLng);
-        setLastCoords({ lat: exactLat, lng: exactLng, accuracy });
-
-        if (isDemo) {
-          const demoSighting: PublicSighting = {
-            id: generateId('demo'),
-            petCode: DEMO_PET_CODE,
-            approxLat: approx.lat,
-            approxLng: approx.lng,
-            zoneLabel: 'Ubicación de prueba (modo interactivo)',
-            source,
-            finderNote: 'Avistamiento simulado en vista previa de HUELLITAS.',
-            active: true,
-            createdAt: Timestamp.now(),
-          };
-          setSightings((prev) =>
-            prev.some((item) => item.id === demoSighting.id)
-              ? prev
-              : [demoSighting, ...prev]
-          );
-          setConnectedSightingId(demoSighting.id);
-          setGeoState('registered');
-          onNotify('Avistamiento simulado registrado en el mapa aproximado.', 'success');
-          return;
-        }
-
-        const sightingId = generateId('av');
-        try {
-          const batch = writeBatch(db);
-          batch.set(doc(db, 'pets', pet.petCode, 'publicSightings', sightingId), {
-            petCode: pet.petCode,
-            approxLat: approx.lat,
-            approxLng: approx.lng,
-            zoneLabel: clampString(pet.approxAreaName || 'Zona cercana reportada', FIELD_LIMITS.zoneLabel),
-            source,
-            finderNote: 'Avistamiento registrado automáticamente al escanear.',
-            active: true,
-            createdAt: serverTimestamp(),
-          });
-          batch.set(doc(db, 'privateSightings', sightingId), {
-            petCode: pet.petCode,
-            petName: clampString(pet.name, FIELD_LIMITS.petName),
-            ownerId: pet.ownerId,
-            exactLat,
-            exactLng,
-            accuracyMeters: Math.max(0, Math.min(100000, accuracy)),
-            zoneLabel: clampString(pet.approxAreaName || 'Avistamiento directo', FIELD_LIMITS.zoneLabel),
-            source,
-            finderName: '',
-            finderPhone: '',
-            finderMessage: 'Avistamiento registrado automáticamente mediante permiso GPS.',
-            isRead: false,
-            active: true,
-            createdAt: serverTimestamp(),
-          });
-          await batch.commit();
-
-          setSightings((prev) => {
-            if (prev.some((item) => item.id === sightingId)) {
-              return prev;
-            }
-            return [
-              {
-                id: sightingId,
-                petCode: pet.petCode,
-                approxLat: approx.lat,
-                approxLng: approx.lng,
-                zoneLabel: pet.approxAreaName || 'Zona cercana reportada',
-                source,
-                finderNote: 'Avistamiento registrado automáticamente al escanear.',
-                active: true,
-                createdAt: Timestamp.now(),
-              },
-              ...prev,
-            ];
-          });
-          setConnectedSightingId(sightingId);
-          setGeoState('registered');
-          onNotify(`¡Gracias! Registramos el avistamiento de ${pet.name}.`, 'success');
-        } catch (err) {
-          setGeoState('denied');
-          try {
-            handleFirestoreError(err, OperationType.CREATE, `privateSightings/${sightingId}`);
-          } catch {
-            onNotify('No pudimos guardar el avistamiento automático en este momento.', 'warning');
-          }
-        }
-      },
-      () => {
-        setGeoState('denied');
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
-    );
-  }, [pet, isDemo, source, onNotify]);
+    void runHighAccuracyCapture(pet);
+    return () => {
+      geoAbortRef.current?.abort();
+    };
+  }, [pet, runHighAccuracyCapture]);
 
   const handleSendNote = async (e: FormEvent) => {
     e.preventDefault();
@@ -459,16 +492,31 @@ export function PublicPetCard({
                 transition={{ duration: 1.2, repeat: Infinity }}
                 className="w-2.5 h-2.5 rounded-full bg-[#D5E3DA] shrink-0"
               />
-              <span>Solicitando permiso de ubicación para registrar el avistamiento automáticamente...</span>
+              <span>
+                {liveAccuracy
+                  ? `Afinando señal GPS de alta precisión (±${liveAccuracy} m)...`
+                  : 'Calibrando GPS de máxima precisión para registrar el punto exacto...'}
+              </span>
             </div>
           )}
           {geoState === 'registered' && (
-            <div className="flex items-start gap-2.5 text-[#FAF8F4]">
-              <CheckCircle2 className="w-4 h-4 text-[#A7F3D0] shrink-0 mt-0.5" />
-              <span>
-                <strong>Avistamiento registrado automáticamente.</strong> La ubicación exacta fue
-                enviada solo a su propietario.
-              </span>
+            <div className="space-y-2">
+              <div className="flex items-start gap-2.5 text-[#FAF8F4]">
+                <CheckCircle2 className="w-4 h-4 text-[#A7F3D0] shrink-0 mt-0.5" />
+                <span>
+                  <strong>GPS registrado{lastCoords ? ` (±${lastCoords.accuracy} m · ${getAccuracyLabel(lastCoords.accuracy)})` : ''}.</strong>{' '}
+                  La ubicación exacta se envió solo a su propietario.
+                </span>
+              </div>
+              {lastCoords && lastCoords.accuracy > 20 && (
+                <button
+                  type="button"
+                  onClick={() => void runHighAccuracyCapture(pet)}
+                  className="text-[11px] font-medium text-[#D5E3DA] hover:text-white underline underline-offset-2 cursor-pointer"
+                >
+                  Recalibrar GPS para mayor exactitud
+                </button>
+              )}
             </div>
           )}
           {geoState === 'paused' && (
@@ -478,12 +526,21 @@ export function PublicPetCard({
             </div>
           )}
           {geoState === 'denied' && (
-            <div className="flex items-start gap-2.5 text-[#FAF8F4]/90">
-              <MapPin className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>
-                No se concedió permiso GPS. Igual podés contactar a su familia o dejar una nota
-                abajo.
-              </span>
+            <div className="space-y-2 text-[#FAF8F4]/90">
+              <div className="flex items-start gap-2.5">
+                <MapPin className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  No se concedió permiso GPS. Igual podés escribir por WhatsApp o dejar un aviso
+                  abajo.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void runHighAccuracyCapture(pet)}
+                className="text-[11px] font-medium text-[#D5E3DA] hover:text-white underline underline-offset-2 cursor-pointer"
+              >
+                Reintentar GPS de alta precisión
+              </button>
             </div>
           )}
           {geoState === 'unavailable' && (

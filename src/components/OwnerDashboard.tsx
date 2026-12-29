@@ -36,6 +36,7 @@ import {
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { findNextAvailableCode, getOfficialCodeSerial } from '../lib/codes';
 import { db, handleFirestoreError, logOut, OperationType } from '../lib/firebase';
+import { getAccuracyLabel } from '../lib/geolocation';
 import { cachePetPhoto } from '../lib/storage';
 import {
   clampString,
@@ -1271,7 +1272,7 @@ export function OwnerDashboard({
                           {s.finderMessage || 'Avistamiento automático mediante GPS.'}
                         </p>
                         <p className="font-mono text-[10px] text-[#55665E] tabular-nums mb-2">
-                          {s.exactLat.toFixed(5)}, {s.exactLng.toFixed(5)} · ±{Math.round(s.accuracyMeters)}m · {s.source.toUpperCase()}
+                          {s.exactLat.toFixed(6)}, {s.exactLng.toFixed(6)} · ±{Math.round(s.accuracyMeters)}m ({getAccuracyLabel(s.accuracyMeters)}) · {s.source.toUpperCase()}
                         </p>
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E2DACB]/70">
                           <div className="flex flex-wrap items-center gap-2 text-xs">

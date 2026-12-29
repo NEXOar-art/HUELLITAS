@@ -5,6 +5,7 @@ import {
   MapPin,
   QrCode,
   Search,
+  Share2,
   ShieldCheck,
   SmartphoneNfc,
 } from 'lucide-react';
@@ -18,6 +19,7 @@ interface LandingViewProps {
   onEnterOwner: () => void;
   onEnterFinder: () => void;
   onOpenAuth: () => void;
+  onOpenShare: () => void;
   onNavigate: (view: AppView) => void;
 }
 
@@ -28,6 +30,7 @@ export function LandingView({
   onEnterOwner,
   onEnterFinder,
   onOpenAuth,
+  onOpenShare,
   onNavigate,
 }: LandingViewProps) {
   return (
@@ -104,8 +107,16 @@ export function LandingView({
               )}
             </div>
 
-            <div className="flex items-center gap-4 pt-1">
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <PWAInstallButton compact />
+              <button
+                type="button"
+                onClick={onOpenShare}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[#E2DACB] bg-white/90 text-[#173F35] text-xs font-medium hover:bg-[#EFEAE0] transition-colors cursor-pointer"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>Compartir app y QR</span>
+              </button>
             </div>
           </motion.div>
 
@@ -424,6 +435,13 @@ export function LandingView({
               className="hover:text-[#173F35] transition-colors cursor-pointer"
             >
               Te Encontré
+            </button>
+            <button
+              type="button"
+              onClick={onOpenShare}
+              className="hover:text-[#173F35] transition-colors cursor-pointer"
+            >
+              Compartir
             </button>
             <button
               type="button"

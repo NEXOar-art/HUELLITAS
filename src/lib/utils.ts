@@ -37,10 +37,30 @@ export function isValidPetCodeFormat(code: string): boolean {
   );
 }
 
-export function getPublicPetUrl(petCode: string): string {
+export function getAppBaseUrl(): string {
   const origin =
     typeof window !== 'undefined' ? window.location.origin : 'https://huellitas.app';
-  return `${origin}/mascota/${encodeURIComponent(petCode)}`;
+  const rawBase = import.meta.env.BASE_URL || '/';
+  const normalizedBase = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+  return `${origin}${normalizedBase}`;
+}
+
+/**
+ * Direct QR URL: scanning the QR code opens HUELLITAS directly on the pet's full public card
+ * without an intermediate gate. Uses query params so it works on 100% of static hosts and subpaths.
+ */
+export function getPublicPetUrl(petCode: string): string {
+  const base = getAppBaseUrl();
+  return `${base}?mascota=${encodeURIComponent(petCode)}&origen=qr`;
+}
+
+/**
+ * NFC Collar URL: tapping the collar NFC tag opens HUELLITAS in "Te Encontré" so the person
+ * can enter the alphanumeric code printed on the collar and automatically open the pet's card.
+ */
+export function getNfcCollarUrl(): string {
+  const base = getAppBaseUrl();
+  return `${base}?modo=encontre&origen=nfc`;
 }
 
 // Privacy jitter: displaces exact GPS ~280m–420m for public approximate maps
@@ -157,18 +177,69 @@ export const DEMO_PUBLIC_SIGHTINGS: PublicSighting[] = [
 
 export const DEFAULT_MAP_CENTER = { lat: -34.6037, lng: -58.3816 };
 
-export function parsePetRouteFromUrl(): string | null {
-  if (typeof window === 'undefined') return null;
-  const pathMatch = window.location.pathname.match(/^\/mascota\/([^/?#]+)/i);
-  if (pathMatch && pathMatch[1]) {
-    return normalizePetCode(decodeURIComponent(pathMatch[1]));
+export interface ParsedAppRoute {
+  view: 'pet' | 'finder' | null;
+  petCode: string | null;
+  source: 'nfc' | 'qr' | 'web';
+  openDirectly: boolean;
+}
+
+export function parseAppRouteFromUrl(): ParsedAppRoute {
+  if (typeof window === 'undefined') {
+    return { view: null, petCode: null, source: 'web', openDirectly: false };
   }
+
   const params = new URLSearchParams(window.location.search);
+  const rawOrigin = (params.get('origen') || params.get('source') || '').toLowerCase();
+  const mode = (params.get('modo') || '').toLowerCase();
+
+  // Direct pet link via query param (?mascota=CODIGO&origen=qr) — works on all static hosts
   const queryCode = params.get('mascota');
   if (queryCode) {
-    return normalizePetCode(queryCode);
+    const normalized = normalizePetCode(queryCode);
+    const source: 'nfc' | 'qr' | 'web' =
+      rawOrigin === 'nfc' ? 'nfc' : rawOrigin === 'web' ? 'web' : 'qr';
+    // QR scans and direct ?mascota=CODIGO links open the pet card immediately without a gate
+    return {
+      view: 'pet',
+      petCode: normalized,
+      source,
+      openDirectly: rawOrigin !== 'gate',
+    };
   }
-  return null;
+
+  // NFC collar entry URL (?modo=encontre&origen=nfc) or /te-encontre opens Finder with code input
+  if (
+    mode === 'encontre' ||
+    mode === 'finder' ||
+    /\/te-encontre\/?$/i.test(window.location.pathname)
+  ) {
+    return {
+      view: 'finder',
+      petCode: null,
+      source: rawOrigin === 'nfc' ? 'nfc' : rawOrigin === 'qr' ? 'qr' : 'web',
+      openDirectly: true,
+    };
+  }
+
+  // Path-based pet route (/mascota/CODIGO)
+  const pathMatch = window.location.pathname.match(/\/mascota\/([^/?#]+)/i);
+  if (pathMatch && pathMatch[1]) {
+    const normalized = normalizePetCode(decodeURIComponent(pathMatch[1]));
+    const isQr = rawOrigin === 'qr';
+    return {
+      view: 'pet',
+      petCode: normalized,
+      source: isQr ? 'qr' : rawOrigin === 'web' ? 'web' : 'nfc',
+      openDirectly: isQr,
+    };
+  }
+
+  return { view: null, petCode: null, source: 'web', openDirectly: false };
+}
+
+export function parsePetRouteFromUrl(): string | null {
+  return parseAppRouteFromUrl().petCode;
 }
 
 export function generateId(prefix = 's'): string {

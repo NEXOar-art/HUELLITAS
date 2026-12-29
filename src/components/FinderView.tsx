@@ -24,17 +24,34 @@ import { SafeImage } from './SafeImage';
 interface FinderViewProps {
   onOpenPetCode: (code: string, source?: 'nfc' | 'qr' | 'web') => void;
   onNotify: (msg: string, tone?: 'success' | 'info' | 'warning') => void;
+  entrySource?: 'nfc' | 'qr' | 'web';
+  autoFocusCode?: boolean;
 }
 
-export function FinderView({ onOpenPetCode, onNotify }: FinderViewProps) {
+export function FinderView({
+  onOpenPetCode,
+  onNotify,
+  entrySource = 'web',
+  autoFocusCode = false,
+}: FinderViewProps) {
   const [codeInput, setCodeInput] = useState('');
   const [codeError, setCodeError] = useState('');
   const [scanningNfc, setScanningNfc] = useState(false);
   const scanAbortRef = useRef<AbortController | null>(null);
+  const codeInputRef = useRef<HTMLInputElement | null>(null);
 
   const [lostPets, setLostPets] = useState<Pet[]>([]);
   const [loadingLost, setLoadingLost] = useState(true);
   const [speciesFilter, setSpeciesFilter] = useState<'all' | PetSpecies>('all');
+
+  useEffect(() => {
+    if (autoFocusCode) {
+      const timer = window.setTimeout(() => {
+        codeInputRef.current?.focus();
+      }, 180);
+      return () => window.clearTimeout(timer);
+    }
+  }, [autoFocusCode]);
 
   useEffect(() => {
     let cancelled = false;
@@ -73,14 +90,26 @@ export function FinderView({ onOpenPetCode, onNotify }: FinderViewProps) {
   const handleSubmitCode = (e: FormEvent) => {
     e.preventDefault();
     const raw = codeInput.trim();
-    const urlMatch = raw.match(/\/mascota\/([^/?#]+)/i);
-    const normalized = normalizePetCode(urlMatch && urlMatch[1] ? decodeURIComponent(urlMatch[1]) : raw);
+    const pathMatch = raw.match(/\/mascota\/([^/?#]+)/i);
+    let candidate = raw;
+    if (pathMatch && pathMatch[1]) {
+      candidate = decodeURIComponent(pathMatch[1]);
+    } else if (raw.includes('mascota=')) {
+      try {
+        const parsed = new URL(raw.startsWith('http') ? raw : `https://huellitas.app/${raw}`);
+        const qCode = parsed.searchParams.get('mascota');
+        if (qCode) candidate = qCode;
+      } catch {
+        // Fallback to raw input normalization
+      }
+    }
+    const normalized = normalizePetCode(candidate);
     if (!isValidPetCodeFormat(normalized)) {
       setCodeError('Ingresá un código válido del collar (ej.: HL-0001-XXXX o DEMO-LUNA).');
       return;
     }
     setCodeError('');
-    onOpenPetCode(normalized, 'web');
+    onOpenPetCode(normalized, entrySource === 'nfc' ? 'nfc' : 'web');
   };
 
   const handleToggleNfcScan = () => {
@@ -104,12 +133,28 @@ export function FinderView({ onOpenPetCode, onNotify }: FinderViewProps) {
       (rawUrl) => {
         setScanningNfc(false);
         const match = rawUrl.match(/\/mascota\/([^/?#]+)/i);
-        const extracted = match && match[1] ? normalizePetCode(match[1]) : normalizePetCode(rawUrl);
+        let extracted = '';
+        if (match && match[1]) {
+          extracted = normalizePetCode(match[1]);
+        } else if (rawUrl.includes('mascota=')) {
+          try {
+            const parsed = new URL(rawUrl);
+            extracted = normalizePetCode(parsed.searchParams.get('mascota') || '');
+          } catch {
+            extracted = '';
+          }
+        } else {
+          const maybeCode = normalizePetCode(rawUrl);
+          if (isValidPetCodeFormat(maybeCode)) {
+            extracted = maybeCode;
+          }
+        }
         if (isValidPetCodeFormat(extracted)) {
           onNotify('Etiqueta HUELLITAS detectada.', 'success');
           onOpenPetCode(extracted, 'nfc');
         } else {
-          onNotify('No pudimos leer un código HUELLITAS válido desde esa etiqueta.', 'warning');
+          onNotify('Collar NFC detectado. Ingresá el código impreso en el collar para abrir la ficha.', 'info');
+          codeInputRef.current?.focus();
         }
       },
       (msg) => {
@@ -136,15 +181,19 @@ export function FinderView({ onOpenPetCode, onNotify }: FinderViewProps) {
       >
         <div className="lg:col-span-7 bg-[#EFEAE0] border border-[#E2DACB] rounded-[2rem] p-7 md:p-10 flex flex-col justify-center">
           <p className="text-xs font-medium text-[#5E8B76] mb-2">
-            Ingreso «Te Encontré» · Sin necesidad de iniciar sesión
+            {entrySource === 'nfc'
+              ? 'Collar NFC detectado · Ingresá el código del collar'
+              : 'Ingreso «Te Encontré» · Sin necesidad de iniciar sesión'}
           </p>
           <h1 className="font-display text-3xl md:text-4xl font-semibold text-[#173F35] mb-3">
-            Gracias por detenerte a ayudar
+            {entrySource === 'nfc'
+              ? 'Escribí el código impreso en el collar'
+              : 'Gracias por detenerte a ayudar'}
           </h1>
           <p className="text-sm md:text-base text-[#55665E] leading-relaxed mb-7 max-w-xl">
-            Acercá tu teléfono al collar NFC de la mascota o ingresá el código impreso junto al
-            QR. Al abrir su ficha, HUELLITAS te pedirá permiso para compartir la ubicación del
-            avistamiento con su familia.
+            {entrySource === 'nfc'
+              ? 'Ingresá el código alfanumérico grabado en la medalla para abrir al instante la ficha con todos los datos de la mascota, el contacto por WhatsApp y el mapa.'
+              : 'Acercá tu teléfono al collar NFC, escaneá el código QR o ingresá el código impreso. Al abrir su ficha, HUELLITAS te pedirá permiso para compartir la ubicación del avistamiento.'}
           </p>
 
           <form onSubmit={handleSubmitCode} className="space-y-3">
@@ -152,6 +201,7 @@ export function FinderView({ onOpenPetCode, onNotify }: FinderViewProps) {
               <div className="relative flex-1">
                 <Search className="w-4 h-4 text-[#55665E] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
+                  ref={codeInputRef}
                   type="text"
                   value={codeInput}
                   onChange={(e) => {
@@ -172,7 +222,7 @@ export function FinderView({ onOpenPetCode, onNotify }: FinderViewProps) {
               </button>
             </div>
             <p className="text-xs text-[#55665E]">
-              Al ingresar el código del collar se abren automáticamente los datos de la mascota y el contacto de su dueño.
+              Al ingresar el código del collar se abre automáticamente la ficha completa de la mascota y el contacto privado por WhatsApp.
             </p>
             {codeError && (
               <p className="text-xs text-[#9A3412]">{codeError}</p>

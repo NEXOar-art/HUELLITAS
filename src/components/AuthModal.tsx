@@ -27,6 +27,10 @@ export function AuthModal({ open, onClose, onSuccess }: AuthModalProps) {
         setError('Cerraste la ventana antes de completar el ingreso.');
       } else if (code === 'auth/popup-blocked') {
         setError('Tu navegador bloqueó la ventana de acceso. Permití ventanas emergentes e intentá de nuevo.');
+      } else if (code === 'auth/unauthorized-domain') {
+        setError('Este dominio todavía no está autorizado en Firebase Authentication. Agregalo en la consola de Firebase para permitir el acceso con Google.');
+      } else if (code === 'auth/network-request-failed') {
+        setError('Sin conexión con Google en este momento. Revisá tu internet e intentá de nuevo.');
       } else {
         setError('No pudimos iniciar sesión con Google. Volvé a intentarlo en unos segundos.');
       }
@@ -70,8 +74,8 @@ export function AuthModal({ open, onClose, onSuccess }: AuthModalProps) {
               Ingresá a HUELLITAS
             </h2>
             <p className="text-sm text-[#55665E] leading-relaxed mb-6">
-              Accedé a tu panel privado de propietario para registrar mascotas, generar códigos
-              QR, grabar collares NFC y consultar el mapa exacto de avistamientos.
+              Cualquier persona puede entrar con su cuenta de Google para abrir su panel privado
+              de propietario, registrar sus mascotas, generar el código QR y configurar el collar NFC.
             </p>
 
             {error && (

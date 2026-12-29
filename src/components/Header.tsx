@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Home, Search, ShieldCheck, SmartphoneNfc } from 'lucide-react';
+import { Home, Search, Share2, ShieldCheck, SmartphoneNfc } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { AppView } from '../types';
 import { PawMark } from './PawMark';
@@ -9,6 +9,7 @@ interface HeaderProps {
   user: User | null;
   onNavigate: (view: AppView) => void;
   onOpenAuth: () => void;
+  onOpenShare: () => void;
 }
 
 export function Header({
@@ -16,6 +17,7 @@ export function Header({
   user,
   onNavigate,
   onOpenAuth,
+  onOpenShare,
 }: HeaderProps) {
   const navItems: { id: AppView; label: string }[] = [
     { id: 'landing', label: 'Inicio' },
@@ -75,8 +77,19 @@ export function Header({
             })}
           </nav>
 
-          {/* Zone 3: 1 primary action */}
-          <div className="flex items-center shrink-0">
+          {/* Zone 3: Share + 1 primary action */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenShare}
+              aria-label="Compartir HUELLITAS con QR o enlace"
+              title="Compartir HUELLITAS"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-[#E2DACB] bg-white/90 text-[#173F35] text-sm font-medium hover:bg-[#EFEAE0] active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Share2 className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline">Compartir</span>
+            </button>
+
             {user ? (
               <button
                 type="button"

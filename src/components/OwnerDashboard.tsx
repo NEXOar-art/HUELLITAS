@@ -70,7 +70,8 @@ interface OwnerDashboardProps {
   user: User | null;
   authReady: boolean;
   onOpenAuth: () => void;
-  onSimulateScan: (petCode: string) => void;
+  onSimulateScan: (petCode: string, source?: 'nfc' | 'qr') => void;
+  onSimulateNfcEntry: () => void;
   onNotify: (msg: string, tone?: 'success' | 'info' | 'warning') => void;
 }
 
@@ -81,6 +82,7 @@ export function OwnerDashboard({
   authReady,
   onOpenAuth,
   onSimulateScan,
+  onSimulateNfcEntry,
   onNotify,
 }: OwnerDashboardProps) {
   const [tab, setTab] = useState<OwnerTab>('pets');
@@ -786,8 +788,9 @@ export function OwnerDashboard({
               Protegé cada paseo de tu mascota
             </h1>
             <p className="text-sm text-[#55665E] leading-relaxed mb-7">
-              Iniciá sesión para registrar tus mascotas, generar sus códigos NFC y QR, activar
-              o pausar avisos automáticos y consultar el mapa privado exacto de avistamientos.
+              Cualquier usuario puede ingresar con su cuenta de Google para registrar sus mascotas,
+              generar su código QR directo a la ficha, configurar el collar NFC y consultar el
+              mapa privado exacto de avistamientos.
             </p>
             <div className="flex flex-wrap gap-3">
               <button
@@ -1054,7 +1057,7 @@ export function OwnerDashboard({
                           </button>
                           <button
                             type="button"
-                            onClick={() => onSimulateScan(pet.petCode)}
+                            onClick={() => onSimulateScan(pet.petCode, 'qr')}
                             className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-[#E2DACB] text-[#173F35] text-xs font-medium hover:bg-[#EFEAE0] cursor-pointer"
                           >
                             <ExternalLink className="w-3.5 h-3.5" />
@@ -1454,6 +1457,7 @@ export function OwnerDashboard({
         onClose={() => setNfcPet(null)}
         onNfcWritten={handleIncrementNfcWrite}
         onSimulateScan={onSimulateScan}
+        onSimulateNfcEntry={onSimulateNfcEntry}
         onNotify={onNotify}
       />
 

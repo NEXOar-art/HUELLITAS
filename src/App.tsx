@@ -16,10 +16,16 @@ import { OwnerDashboard } from './components/OwnerDashboard';
 import { PawMark } from './components/PawMark';
 import { OfflineIndicator } from './components/PWAInstallButton';
 import { PublicPetCard } from './components/PublicPetCard';
+import { ShareAppModal } from './components/ShareAppModal';
 import { ToastContainer, ToastItem } from './components/Toast';
 import { auth } from './lib/firebase';
-import { generateId, parsePetRouteFromUrl } from './lib/utils';
+import { generateId, parseAppRouteFromUrl } from './lib/utils';
 import { AppView, SightingSource } from './types';
+
+function getAppBasePath(): string {
+  const rawBase = import.meta.env.BASE_URL || '/';
+  return rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+}
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -29,7 +35,10 @@ export default function App() {
   const [activePetCode, setActivePetCode] = useState<string | null>(null);
   const [showNfcGate, setShowNfcGate] = useState(false);
   const [scanSource, setScanSource] = useState<SightingSource>('nfc');
+  const [finderEntrySource, setFinderEntrySource] = useState<SightingSource>('web');
+  const [finderAutoFocus, setFinderAutoFocus] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [shareModalOpen, setShareModalOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const notify = useCallback(
@@ -60,15 +69,25 @@ export default function App() {
     return unsub;
   }, []);
 
-  // Resolve deep-linked NFC / QR route: /mascota/CODIGO -> dual-entry gate ("Soy Dueño" / "Te Encontré")
+  // Resolve deep-linked QR / NFC routes:
+  // - QR (?mascota=CODIGO&origen=qr or /mascota/CODIGO?origen=qr) -> opens full pet card directly
+  // - NFC (?modo=encontre&origen=nfc) -> opens "Te Encontré" ready to enter the collar code
+  // - Legacy path (/mascota/CODIGO without origen=qr) -> opens dual-entry gate ("Soy Dueño" / "Te Encontré")
   useEffect(() => {
     const syncFromUrl = () => {
-      const code = parsePetRouteFromUrl();
-      if (code) {
-        setActivePetCode(code);
-        setScanSource('nfc');
-        setShowNfcGate(true);
+      const route = parseAppRouteFromUrl();
+      if (route.view === 'pet' && route.petCode) {
+        setActivePetCode(route.petCode);
+        setScanSource(route.source);
+        setShowNfcGate(!route.openDirectly);
+        setFinderAutoFocus(false);
         setView('pet');
+      } else if (route.view === 'finder') {
+        setActivePetCode(null);
+        setShowNfcGate(false);
+        setFinderEntrySource(route.source);
+        setFinderAutoFocus(true);
+        setView('finder');
       }
     };
     syncFromUrl();
@@ -76,25 +95,45 @@ export default function App() {
     return () => window.removeEventListener('popstate', syncFromUrl);
   }, []);
 
-  const navigateTo = useCallback((nextView: AppView) => {
+  const navigateTo = useCallback((nextView: AppView, nextFinderSource: SightingSource = 'web') => {
+    const basePath = getAppBasePath();
     setView(nextView);
-    if (nextView !== 'pet') {
+    if (nextView === 'finder') {
+      setFinderEntrySource(nextFinderSource);
+      setFinderAutoFocus(nextFinderSource === 'nfc');
       setActivePetCode(null);
       setShowNfcGate(false);
-      if (window.location.pathname.startsWith('/mascota/')) {
-        window.history.pushState({}, '', '/');
+      const nextUrl =
+        nextFinderSource === 'nfc' ? `${basePath}?modo=encontre&origen=nfc` : basePath;
+      if (window.location.pathname !== basePath || window.location.search !== (nextFinderSource === 'nfc' ? '?modo=encontre&origen=nfc' : '')) {
+        window.history.pushState({}, '', nextUrl);
+      }
+    } else if (nextView !== 'pet') {
+      setActivePetCode(null);
+      setShowNfcGate(false);
+      setFinderAutoFocus(false);
+      if (
+        window.location.pathname.includes('/mascota/') ||
+        window.location.pathname.includes('/te-encontre') ||
+        window.location.search.includes('mascota=') ||
+        window.location.search.includes('modo=')
+      ) {
+        window.history.pushState({}, '', basePath);
       }
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
   const openPetCard = useCallback(
-    (code: string, source: SightingSource = 'nfc', withGate = false) => {
+    (code: string, source: SightingSource = 'qr', withGate = false) => {
+      const basePath = getAppBasePath();
       setActivePetCode(code);
       setScanSource(source);
       setShowNfcGate(withGate);
+      setFinderAutoFocus(false);
       setView('pet');
-      window.history.pushState({}, '', `/mascota/${encodeURIComponent(code)}`);
+      const nextUrl = `${basePath}?mascota=${encodeURIComponent(code)}&origen=${encodeURIComponent(source)}`;
+      window.history.pushState({}, '', nextUrl);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
     []
@@ -119,6 +158,7 @@ export default function App() {
             user={user}
             onNavigate={navigateTo}
             onOpenAuth={() => setAuthModalOpen(true)}
+            onOpenShare={() => setShareModalOpen(true)}
           />
 
           <main className="flex-1">
@@ -136,6 +176,7 @@ export default function App() {
                     onEnterOwner={handleEnterOwner}
                     onEnterFinder={() => navigateTo('finder')}
                     onOpenAuth={() => setAuthModalOpen(true)}
+                    onOpenShare={() => setShareModalOpen(true)}
                     onNavigate={navigateTo}
                   />
                 </motion.div>
@@ -153,7 +194,8 @@ export default function App() {
                     user={user}
                     authReady={authReady}
                     onOpenAuth={() => setAuthModalOpen(true)}
-                    onSimulateScan={(code) => openPetCard(code, 'nfc')}
+                    onSimulateScan={(code, src) => openPetCard(code, src || 'qr', false)}
+                    onSimulateNfcEntry={() => navigateTo('finder', 'nfc')}
                     onNotify={notify}
                   />
                 </motion.div>
@@ -168,7 +210,9 @@ export default function App() {
                   transition={{ duration: 0.24 }}
                 >
                   <FinderView
-                    onOpenPetCode={(code, src) => openPetCard(code, src || 'web')}
+                    entrySource={finderEntrySource}
+                    autoFocusCode={finderAutoFocus}
+                    onOpenPetCode={(code, src) => openPetCard(code, src || 'web', false)}
                     onNotify={notify}
                   />
                 </motion.div>
@@ -301,6 +345,12 @@ export default function App() {
               notify('Sesión iniciada correctamente en HUELLITAS.', 'success');
               navigateTo('owner');
             }}
+          />
+
+          <ShareAppModal
+            open={shareModalOpen}
+            onClose={() => setShareModalOpen(false)}
+            onNotify={notify}
           />
 
           <ToastContainer

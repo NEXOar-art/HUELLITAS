@@ -469,7 +469,13 @@ export function PublicPetCard({
         <div>
           <div className="inline-flex items-center gap-2 text-xs text-[#D5E3DA] mb-2">
             <PawMark className="w-4 h-4" />
-            <span>HUELLITAS · Ficha NFC</span>
+            <span>
+              {source === 'qr'
+                ? 'HUELLITAS · Ficha QR'
+                : source === 'nfc'
+                ? 'HUELLITAS · Ficha NFC'
+                : 'HUELLITAS · Ficha del collar'}
+            </span>
             <span aria-hidden="true">·</span>
             <span className="font-mono">{pet.petCode}</span>
           </div>

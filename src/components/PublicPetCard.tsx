@@ -72,7 +72,14 @@ export function PublicPetCard({
 
   const [geoState, setGeoState] = useState<GeoState>('idle');
   const [liveAccuracy, setLiveAccuracy] = useState<number | null>(null);
-  const [lastCoords, setLastCoords] = useState<{ lat: number; lng: number; accuracy: number } | null>(null);
+  const [liveProgress, setLiveProgress] = useState<{ count: number; target: number } | null>(null);
+  const [lastCoords, setLastCoords] = useState<{
+    lat: number;
+    lng: number;
+    accuracy: number;
+    samplesCount: number;
+    usedSamplesCount: number;
+  } | null>(null);
   const [connectedSightingId, setConnectedSightingId] = useState<string | null>(null);
   const autoRequestedRef = useRef<string | null>(null);
   const geoAbortRef = useRef<AbortController | null>(null);
@@ -168,13 +175,20 @@ export function PublicPetCard({
 
       setGeoState('requesting');
       setLiveAccuracy(null);
+      setLiveProgress(null);
 
       const res = await captureHighAccuracyPosition({
         targetAccuracyMeters: 12,
-        maxWaitMs: 8000,
+        minSamples: 3,
+        targetSamples: 5,
+        maxWaitMs: 14000,
         signal: controller.signal,
         onProgress: (partial) => {
           setLiveAccuracy(Math.round(partial.accuracy));
+          setLiveProgress({
+            count: partial.samplesCount,
+            target: partial.targetSamples,
+          });
         },
       });
 
@@ -185,10 +199,17 @@ export function PublicPetCard({
         return;
       }
 
-      const { lat: exactLat, lng: exactLng, accuracy } = res.fix;
+      const {
+        lat: exactLat,
+        lng: exactLng,
+        accuracy,
+        samplesCount,
+        usedSamplesCount,
+      } = res.fix;
       const approx = jitterCoordinates(exactLat, exactLng);
       setLiveAccuracy(accuracy);
-      setLastCoords({ lat: exactLat, lng: exactLng, accuracy });
+      setLiveProgress({ count: samplesCount, target: res.fix.targetSamples });
+      setLastCoords({ lat: exactLat, lng: exactLng, accuracy, samplesCount, usedSamplesCount });
 
       if (isDemo) {
         const demoSighting: PublicSighting = {
@@ -198,7 +219,7 @@ export function PublicPetCard({
           approxLng: approx.lng,
           zoneLabel: 'Ubicación de prueba (modo interactivo)',
           source,
-          finderNote: `Avistamiento simulado · precisión GPS ±${accuracy}m.`,
+          finderNote: `Avistamiento simulado · ${usedSamplesCount}/${samplesCount} lecturas GPS (±${accuracy}m).`,
           active: true,
           createdAt: Timestamp.now(),
         };
@@ -209,7 +230,10 @@ export function PublicPetCard({
         );
         setConnectedSightingId(demoSighting.id);
         setGeoState('registered');
-        onNotify(`GPS calibrado (±${accuracy}m) en el mapa aproximado.`, 'success');
+        onNotify(
+          `GPS calibrado con ${samplesCount} lecturas (±${accuracy}m) en el mapa aproximado.`,
+          'success'
+        );
         return;
       }
 
@@ -243,7 +267,7 @@ export function PublicPetCard({
           source,
           finderName: '',
           finderPhone: '',
-          finderMessage: `Avistamiento automático de alta precisión (±${accuracy}m · ${getAccuracyLabel(accuracy)}).`,
+          finderMessage: `Avistamiento de alta precisión (${usedSamplesCount}/${samplesCount} lecturas GPS · ±${accuracy}m · ${getAccuracyLabel(accuracy)}).`,
           isRead: false,
           active: true,
           createdAt: serverTimestamp(),
@@ -272,7 +296,7 @@ export function PublicPetCard({
         setConnectedSightingId(sightingId);
         setGeoState('registered');
         onNotify(
-          `¡Gracias! Registramos a ${targetPet.name} con precisión GPS ±${accuracy}m.`,
+          `¡Gracias! Registramos a ${targetPet.name} promediando ${samplesCount} lecturas GPS (±${accuracy}m).`,
           'success'
         );
       } catch (err) {
@@ -499,9 +523,9 @@ export function PublicPetCard({
                 className="w-2.5 h-2.5 rounded-full bg-[#D5E3DA] shrink-0"
               />
               <span>
-                {liveAccuracy
-                  ? `Afinando señal GPS de alta precisión (±${liveAccuracy} m)...`
-                  : 'Calibrando GPS de máxima precisión para registrar el punto exacto...'}
+                {liveProgress && liveAccuracy
+                  ? `Comparando ubicaciones GPS (${liveProgress.count}/${liveProgress.target}) · ±${liveAccuracy} m...`
+                  : 'Tomando varias lecturas GPS para fijar el punto más certero...'}
               </span>
             </div>
           )}
@@ -510,17 +534,26 @@ export function PublicPetCard({
               <div className="flex items-start gap-2.5 text-[#FAF8F4]">
                 <CheckCircle2 className="w-4 h-4 text-[#A7F3D0] shrink-0 mt-0.5" />
                 <span>
-                  <strong>GPS registrado{lastCoords ? ` (±${lastCoords.accuracy} m · ${getAccuracyLabel(lastCoords.accuracy)})` : ''}.</strong>{' '}
+                  <strong>
+                    GPS registrado
+                    {lastCoords
+                      ? ` (±${lastCoords.accuracy} m · ${getAccuracyLabel(lastCoords.accuracy)})`
+                      : ''}
+                    .
+                  </strong>{' '}
+                  {lastCoords && lastCoords.samplesCount > 1
+                    ? `Calculado combinando ${lastCoords.usedSamplesCount} de ${lastCoords.samplesCount} ubicaciones. `
+                    : ''}
                   La ubicación exacta se envió solo a su propietario.
                 </span>
               </div>
-              {lastCoords && lastCoords.accuracy > 20 && (
+              {lastCoords && lastCoords.accuracy > 15 && (
                 <button
                   type="button"
                   onClick={() => void runHighAccuracyCapture(pet)}
                   className="text-[11px] font-medium text-[#D5E3DA] hover:text-white underline underline-offset-2 cursor-pointer"
                 >
-                  Recalibrar GPS para mayor exactitud
+                  Tomar nuevas lecturas GPS para mayor exactitud
                 </button>
               )}
             </div>

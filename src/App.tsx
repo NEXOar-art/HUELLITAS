@@ -29,6 +29,7 @@ function getAppBasePath(): string {
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
+  const [emailVerified, setEmailVerified] = useState(false);
   const [authReady, setAuthReady] = useState(false);
 
   const [view, setView] = useState<AppView>('landing');
@@ -58,11 +59,13 @@ export default function App() {
       auth,
       (nextUser) => {
         setUser(nextUser);
+        setEmailVerified(Boolean(nextUser?.emailVerified));
         setAuthReady(true);
       },
       (err) => {
         console.error('HUELLITAS Auth error:', err);
         setUser(null);
+        setEmailVerified(false);
         setAuthReady(true);
       }
     );
@@ -149,6 +152,24 @@ export default function App() {
     }
   }, [user, navigateTo]);
 
+  const handleRefreshUser = useCallback(async () => {
+    if (!auth.currentUser) return;
+    try {
+      await auth.currentUser.reload();
+      await auth.currentUser.getIdToken(true);
+      const isNowVerified = Boolean(auth.currentUser.emailVerified);
+      setUser(auth.currentUser);
+      setEmailVerified(isNowVerified);
+      if (isNowVerified) {
+        notify('¡Correo verificado! Ya podés guardar y administrar tus mascotas.', 'success');
+      } else {
+        notify('Todavía no detectamos la confirmación. Revisá tu casilla o la carpeta de spam.', 'info');
+      }
+    } catch {
+      notify('No pudimos actualizar tu sesión. Probá nuevamente en unos segundos.', 'warning');
+    }
+  }, [notify]);
+
   return (
     <ErrorBoundary>
       <MotionConfig reducedMotion="user">
@@ -193,7 +214,9 @@ export default function App() {
                   <OwnerDashboard
                     user={user}
                     authReady={authReady}
+                    emailVerified={emailVerified}
                     onOpenAuth={() => setAuthModalOpen(true)}
+                    onRefreshUser={handleRefreshUser}
                     onSimulateScan={(code, src) => openPetCard(code, src || 'qr', false)}
                     onSimulateNfcEntry={() => navigateTo('finder', 'nfc')}
                     onNotify={notify}
@@ -341,8 +364,8 @@ export default function App() {
           <AuthModal
             open={authModalOpen}
             onClose={() => setAuthModalOpen(false)}
-            onSuccess={() => {
-              notify('Sesión iniciada correctamente en HUELLITAS.', 'success');
+            onSuccess={(msg) => {
+              notify(msg || 'Sesión iniciada correctamente en HUELLITAS.', 'success');
               navigateTo('owner');
             }}
           />

@@ -1,9 +1,15 @@
 import { initializeApp } from 'firebase/app';
 import {
+  createUserWithEmailAndPassword,
   getAuth,
   GoogleAuthProvider,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updateProfile,
+  User,
 } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
@@ -80,6 +86,41 @@ export function handleFirestoreError(
 
 export async function signInWithGoogle() {
   return signInWithPopup(auth, googleProvider);
+}
+
+export async function signInWithEmail(email: string, password: string) {
+  return signInWithEmailAndPassword(auth, email.trim(), password);
+}
+
+export async function signUpWithEmail(
+  email: string,
+  password: string,
+  displayName?: string
+) {
+  const credential = await createUserWithEmailAndPassword(
+    auth,
+    email.trim(),
+    password
+  );
+  const cleanName = (displayName || '').trim();
+  if (cleanName) {
+    await updateProfile(credential.user, { displayName: cleanName });
+  }
+  // Best-effort verification email so Firestore security rules can verify the account
+  try {
+    await sendEmailVerification(credential.user);
+  } catch (err) {
+    console.warn('HUELLITAS: no se pudo enviar el correo de verificación inicial:', err);
+  }
+  return credential;
+}
+
+export async function resetPasswordWithEmail(email: string) {
+  return sendPasswordResetEmail(auth, email.trim());
+}
+
+export async function resendVerificationEmail(user: User) {
+  return sendEmailVerification(user);
 }
 
 export async function logOut() {

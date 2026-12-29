@@ -109,6 +109,7 @@ export function PetFormModal({
   const [codeStatus, setCodeStatus] = useState<'idle' | 'checking' | 'available' | 'taken' | 'invalid'>('idle');
   const [uploading, setUploading] = useState(false);
   const [calibratingGps, setCalibratingGps] = useState(false);
+  const [gpsProgress, setGpsProgress] = useState<string>('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -238,18 +239,31 @@ export function PetFormModal({
       return;
     }
     setCalibratingGps(true);
+    setGpsProgress('GPS (0/5)');
     const res = await captureHighAccuracyPosition({
       targetAccuracyMeters: 12,
-      maxWaitMs: 7500,
+      minSamples: 3,
+      targetSamples: 5,
+      maxWaitMs: 12000,
+      onProgress: (partial) => {
+        setHomeCoords({
+          lat: partial.lat,
+          lng: partial.lng,
+        });
+        setGpsProgress(
+          `GPS ${partial.samplesCount}/${partial.targetSamples} · ±${partial.accuracy}m`
+        );
+      },
     });
     setCalibratingGps(false);
+    setGpsProgress('');
     if (res.ok) {
       setHomeCoords({
         lat: res.fix.lat,
         lng: res.fix.lng,
       });
       onNotify(
-        `Ubicación del hogar fijada (±${res.fix.accuracy} m · ${getAccuracyLabel(res.fix.accuracy)}).`,
+        `Ubicación fijada con ${res.fix.usedSamplesCount}/${res.fix.samplesCount} lecturas GPS (±${res.fix.accuracy} m · ${getAccuracyLabel(res.fix.accuracy)}).`,
         'success'
       );
     } else {
@@ -690,7 +704,7 @@ export function PetFormModal({
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E3ECE6] text-[#173F35] text-xs font-medium hover:bg-[#D5E3DA] disabled:opacity-65 shrink-0 cursor-pointer"
                   >
                     <MapPin className="w-3.5 h-3.5" />
-                    <span>{calibratingGps ? 'Calibrando GPS...' : 'Usar mi GPS exacto'}</span>
+                    <span>{calibratingGps ? gpsProgress || 'Calibrando GPS...' : 'Usar mi GPS exacto'}</span>
                   </button>
                 </div>
 

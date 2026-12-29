@@ -35,7 +35,13 @@ import {
 } from 'lucide-react';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { findNextAvailableCode, getOfficialCodeSerial } from '../lib/codes';
-import { db, handleFirestoreError, logOut, OperationType } from '../lib/firebase';
+import {
+  db,
+  handleFirestoreError,
+  logOut,
+  OperationType,
+  resendVerificationEmail,
+} from '../lib/firebase';
 import { getAccuracyLabel } from '../lib/geolocation';
 import { cachePetPhoto } from '../lib/storage';
 import {
@@ -69,7 +75,9 @@ import { SafeImage } from './SafeImage';
 interface OwnerDashboardProps {
   user: User | null;
   authReady: boolean;
+  emailVerified?: boolean;
   onOpenAuth: () => void;
+  onRefreshUser: () => Promise<void>;
   onSimulateScan: (petCode: string, source?: 'nfc' | 'qr') => void;
   onSimulateNfcEntry: () => void;
   onNotify: (msg: string, tone?: 'success' | 'info' | 'warning') => void;
@@ -80,7 +88,9 @@ type OwnerTab = 'pets' | 'sightings' | 'profile';
 export function OwnerDashboard({
   user,
   authReady,
+  emailVerified: emailVerifiedProp,
   onOpenAuth,
+  onRefreshUser,
   onSimulateScan,
   onSimulateNfcEntry,
   onNotify,
@@ -106,6 +116,8 @@ export function OwnerDashboard({
   const [resolvingPetCode, setResolvingPetCode] = useState<string | null>(null);
   const [selectedSightingId, setSelectedSightingId] = useState<string | null>(null);
   const [celebrating, setCelebrating] = useState(false);
+  const [sendingVerification, setSendingVerification] = useState(false);
+  const [checkingVerification, setCheckingVerification] = useState(false);
 
   const usedPetCodes = useMemo(
     () => new Set(pets.map((p) => p.petCode.toUpperCase())),
@@ -113,10 +125,12 @@ export function OwnerDashboard({
   );
 
   const uid = user?.uid;
+  const emailVerified = emailVerifiedProp ?? Boolean(user?.emailVerified);
 
   // Ensure owner profile doc exists and load it
   useEffect(() => {
     if (!authReady || !uid || !user) return;
+    if (!emailVerified) return;
     let cancelled = false;
     async function loadProfile() {
       const ref = doc(db, 'users', uid!);
@@ -166,7 +180,7 @@ export function OwnerDashboard({
     return () => {
       cancelled = true;
     };
-  }, [authReady, uid, user]);
+  }, [authReady, uid, user, emailVerified]);
 
   // Live subscription to owner's pets
   useEffect(() => {
@@ -788,9 +802,9 @@ export function OwnerDashboard({
               Protegé cada paseo de tu mascota
             </h1>
             <p className="text-sm text-[#55665E] leading-relaxed mb-7">
-              Cualquier usuario puede ingresar con su cuenta de Google para registrar sus mascotas,
-              generar su código QR directo a la ficha, configurar el collar NFC y consultar el
-              mapa privado exacto de avistamientos.
+              Ingresá o creá tu cuenta con Google o con tu correo y contraseña para registrar tus
+              mascotas, generar su código QR directo a la ficha, configurar el collar NFC y
+              consultar el mapa privado exacto de avistamientos.
             </p>
             <div className="flex flex-wrap gap-3">
               <button
@@ -798,7 +812,7 @@ export function OwnerDashboard({
                 onClick={onOpenAuth}
                 className="px-6 py-3.5 rounded-2xl bg-[#173F35] text-[#FAF8F4] text-sm font-medium hover:bg-[#102E26] transition-colors cursor-pointer"
               >
-                Iniciar sesión con Google
+                Ingresar o crear cuenta
               </button>
             </div>
           </div>
@@ -840,6 +854,57 @@ export function OwnerDashboard({
           <span>Registrar mi mascota</span>
         </button>
       </div>
+
+      {/* Email verification reminder for newly created Email/Password accounts */}
+      {!emailVerified && (
+        <div className="mb-6 rounded-2xl border border-[#E7C28D] bg-[#FEF3E2] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="text-xs sm:text-sm text-[#7C3508] leading-relaxed">
+            <p className="font-semibold mb-0.5">Confirmá tu correo electrónico ({user.email})</p>
+            <p className="text-xs text-[#7C3508]/90">
+              Para proteger tu privacidad y guardar tus mascotas, abrí el enlace que enviamos a
+              tu casilla y luego tocá «Ya confirmé mi correo».
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={checkingVerification}
+              onClick={async () => {
+                setCheckingVerification(true);
+                try {
+                  await onRefreshUser();
+                } finally {
+                  setCheckingVerification(false);
+                }
+              }}
+              className="px-3.5 py-2 rounded-xl bg-[#173F35] text-[#FAF8F4] text-xs font-medium hover:bg-[#102E26] disabled:opacity-60 cursor-pointer"
+            >
+              {checkingVerification ? 'Verificando...' : 'Ya confirmé mi correo'}
+            </button>
+            <button
+              type="button"
+              disabled={sendingVerification}
+              onClick={async () => {
+                setSendingVerification(true);
+                try {
+                  await resendVerificationEmail(user);
+                  onNotify('Reenviamos el correo de verificación a tu casilla.', 'success');
+                } catch {
+                  onNotify(
+                    'No pudimos reenviar el correo en este momento. Intentá en unos minutos.',
+                    'warning'
+                  );
+                } finally {
+                  setSendingVerification(false);
+                }
+              }}
+              className="px-3.5 py-2 rounded-xl border border-[#E7C28D] bg-white text-[#7C3508] text-xs font-medium hover:bg-[#FDF6EA] disabled:opacity-60 cursor-pointer"
+            >
+              {sendingVerification ? 'Enviando...' : 'Reenviar correo'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Metrics Strip (unboxed, clean hairline dividers, tabular numerals) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">

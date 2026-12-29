@@ -15,10 +15,8 @@ import {
   ArrowLeft,
   CheckCircle2,
   HeartHandshake,
-  Mail,
   MapPin,
   MessageCircle,
-  Phone,
   ShieldCheck,
   SmartphoneNfc,
 } from 'lucide-react';
@@ -73,6 +71,7 @@ export function PublicPetCard({
 
   const [geoState, setGeoState] = useState<GeoState>('idle');
   const [lastCoords, setLastCoords] = useState<{ lat: number; lng: number; accuracy: number } | null>(null);
+  const [connectedSightingId, setConnectedSightingId] = useState<string | null>(null);
   const autoRequestedRef = useRef<string | null>(null);
 
   // Optional follow-up note/contact sent privately to owner
@@ -183,6 +182,7 @@ export function PublicPetCard({
             zoneLabel: 'Ubicación de prueba (modo interactivo)',
             source,
             finderNote: 'Avistamiento simulado en vista previa de HUELLITAS.',
+            active: true,
             createdAt: Timestamp.now(),
           };
           setSightings((prev) =>
@@ -190,6 +190,7 @@ export function PublicPetCard({
               ? prev
               : [demoSighting, ...prev]
           );
+          setConnectedSightingId(demoSighting.id);
           setGeoState('registered');
           onNotify('Avistamiento simulado registrado en el mapa aproximado.', 'success');
           return;
@@ -205,6 +206,7 @@ export function PublicPetCard({
             zoneLabel: clampString(pet.approxAreaName || 'Zona cercana reportada', FIELD_LIMITS.zoneLabel),
             source,
             finderNote: 'Avistamiento registrado automáticamente al escanear.',
+            active: true,
             createdAt: serverTimestamp(),
           });
           batch.set(doc(db, 'privateSightings', sightingId), {
@@ -220,6 +222,7 @@ export function PublicPetCard({
             finderPhone: '',
             finderMessage: 'Avistamiento registrado automáticamente mediante permiso GPS.',
             isRead: false,
+            active: true,
             createdAt: serverTimestamp(),
           });
           await batch.commit();
@@ -237,11 +240,13 @@ export function PublicPetCard({
                 zoneLabel: pet.approxAreaName || 'Zona cercana reportada',
                 source,
                 finderNote: 'Avistamiento registrado automáticamente al escanear.',
+                active: true,
                 createdAt: Timestamp.now(),
               },
               ...prev,
             ];
           });
+          setConnectedSightingId(sightingId);
           setGeoState('registered');
           onNotify(`¡Gracias! Registramos el avistamiento de ${pet.name}.`, 'success');
         } catch (err) {
@@ -298,6 +303,7 @@ export function PublicPetCard({
           finderMessage ? 'Una persona dejó una nota privada para el propietario.' : 'Contacto compartido con la familia.',
           FIELD_LIMITS.finderNote
         ),
+        active: true,
         createdAt: serverTimestamp(),
       });
       batch.set(doc(db, 'privateSightings', sightingId), {
@@ -313,6 +319,7 @@ export function PublicPetCard({
         finderPhone: clampString(finderPhone, FIELD_LIMITS.finderPhone),
         finderMessage: clampString(finderMessage, FIELD_LIMITS.finderMessage),
         isRead: false,
+        active: true,
         createdAt: serverTimestamp(),
       });
       await batch.commit();
@@ -333,15 +340,21 @@ export function PublicPetCard({
     }
   };
 
+  const activeSightings = useMemo(
+    () => sightings.filter((s) => s.active !== false),
+    [sightings]
+  );
+
   const mapMarkers: MapMarkerItem[] = useMemo(() => {
     if (!pet) return [];
-    const list: MapMarkerItem[] = sightings.map((s) => ({
+    const list: MapMarkerItem[] = activeSightings.map((s) => ({
       id: s.id,
       lat: s.approxLat,
       lng: s.approxLng,
       label: s.zoneLabel || 'Avistamiento aproximado',
       sublabel: `${formatRelativeDate(s.createdAt)} · ${s.finderNote}`,
       kind: 'approx',
+      pulsing: s.id === connectedSightingId || (geoState === 'registered' && s.id === activeSightings[0]?.id),
     }));
     if (list.length === 0) {
       list.push({
@@ -351,10 +364,11 @@ export function PublicPetCard({
         label: pet.approxAreaName || 'Zona habitual aproximada',
         sublabel: 'Referencia protegida',
         kind: 'approx',
+        pulsing: geoState === 'requesting',
       });
     }
     return list;
-  }, [pet, sightings]);
+  }, [pet, activeSightings, connectedSightingId, geoState]);
 
   if (loading) {
     return (
@@ -487,13 +501,13 @@ export function PublicPetCard({
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.55, delay: 0.08 }}
-          className="lg:col-span-5 rounded-[2rem] overflow-hidden bg-[#EFEAE0] border border-[#E2DACB] flex"
+          className="group lg:col-span-5 rounded-[2rem] overflow-hidden bg-[#EFEAE0] border border-[#E2DACB] flex"
         >
-          <div className="w-full aspect-[4/3] lg:aspect-auto lg:min-h-[360px] relative">
+          <div className="w-full aspect-[4/3] lg:aspect-auto lg:min-h-[360px] relative overflow-hidden">
             <SafeImage
               src={pet.photoUrl}
               alt={`Fotografía de ${pet.name}`}
-              className="w-full h-full object-cover lg:absolute lg:inset-0"
+              className="w-full h-full object-cover lg:absolute lg:inset-0 huellitas-img-kenburns group-hover:scale-105 transition-transform duration-700"
               fallbackLabel={pet.name}
             />
           </div>
@@ -519,7 +533,7 @@ export function PublicPetCard({
               </span>
             </div>
 
-            <p className="text-sm text-[#55665E] mb-6">
+            <p className="text-sm text-[#55665E] mb-4">
               {[
                 SPECIES_LABELS[pet.species],
                 pet.breed,
@@ -530,6 +544,14 @@ export function PublicPetCard({
                 .filter(Boolean)
                 .join(' · ')}
             </p>
+
+            {/* Where the pet was lost */}
+            <div className="inline-flex items-center gap-2 rounded-xl bg-[#FEF3E2]/80 border border-[#E7C28D] px-3.5 py-2 text-xs font-medium text-[#7C3508] mb-5">
+              <MapPin className="w-3.5 h-3.5 text-[#B45309] shrink-0" />
+              <span>
+                Zona donde se extravió: <strong>{pet.approxAreaName || 'Ver mapa aproximado abajo'}</strong>
+              </span>
+            </div>
 
             <div className="space-y-4 mb-6">
               <div>
@@ -558,63 +580,32 @@ export function PublicPetCard({
             </div>
           </div>
 
-          {/* Owner Contact Buttons */}
+          {/* Strictly Private Owner Contact: WhatsApp Only */}
           <div className="pt-5 border-t border-[#EFEAE0]">
             <h3 className="text-xs font-semibold text-[#173F35] mb-3">
-              Contacto del propietario
+              Contacto rápido y privado (WhatsApp)
             </h3>
-            {canShowContact ? (
-              <div className="space-y-3">
-                <div>
-                  <p className="text-base font-semibold text-[#173F35]">
-                    {pet.publicContactName || 'Familia de ' + pet.name}
-                  </p>
-                  <p className="text-xs text-[#55665E] mt-0.5 tabular-nums">
-                    {[pet.publicContactPhone, pet.publicContactEmail, pet.approxAreaName]
-                      .filter(Boolean)
-                      .join(' · ') || 'Usá el formulario de abajo para escribirle en privado.'}
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2.5">
-                  {pet.publicContactPhone && (
-                    <a
-                      href={`tel:${pet.publicContactPhone}`}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#173F35] text-[#FAF8F4] text-sm font-medium hover:bg-[#102E26] transition-colors"
-                    >
-                      <Phone className="w-4 h-4" />
-                      <span>Llamar</span>
-                    </a>
-                  )}
-                  {waPhone && (
-                    <a
-                      href={`https://wa.me/${waPhone}?text=${encodeURIComponent(
-                        `Hola! Encontré a ${pet.name} escaneando su collar HUELLITAS (${pet.petCode}).`
-                      )}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#E3ECE6] text-[#173F35] text-sm font-medium hover:bg-[#D5E3DA] transition-colors"
-                    >
-                      <MessageCircle className="w-4 h-4" />
-                      <span>WhatsApp</span>
-                    </a>
-                  )}
-                  {pet.publicContactEmail && (
-                    <a
-                      href={`mailto:${pet.publicContactEmail}?subject=${encodeURIComponent(
-                        `Aviso HUELLITAS: encontré a ${pet.name}`
-                      )}`}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#E2DACB] bg-white text-[#173F35] text-sm font-medium hover:bg-[#EFEAE0] transition-colors"
-                    >
-                      <Mail className="w-4 h-4" />
-                      <span>Correo</span>
-                    </a>
-                  )}
-                </div>
+            {canShowContact && waPhone ? (
+              <div className="space-y-2.5">
+                <a
+                  href={`https://wa.me/${waPhone}?text=${encodeURIComponent(
+                    `Hola! Encontré a ${pet.name} escaneando su collar HUELLITAS (${pet.petCode}).`
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#173F35] text-[#FAF8F4] text-sm font-medium hover:bg-[#102E26] transition-colors"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>Contactar por WhatsApp</span>
+                </a>
+                <p className="text-[11px] text-[#55665E]">
+                  Por privacidad, los datos personales de la familia permanecen ocultos y protegidos.
+                </p>
               </div>
             ) : (
               <p className="text-sm text-[#55665E]">
-                El propietario mantiene su teléfono oculto mientras no haya una alerta activa.
-                Podés enviarle un mensaje privado mediante el formulario de abajo.
+                El propietario mantiene sus datos en privado. Podés enviarle un aviso confidencial
+                mediante el formulario de abajo para ayudarla a volver a casa.
               </p>
             )}
           </div>
@@ -630,7 +621,7 @@ export function PublicPetCard({
                 Mapa público de avistamientos
               </h3>
               <p className="text-xs text-[#55665E] mt-0.5">
-                Por seguridad, las zonas mostradas son aproximadas ({sightings.length} registros).
+                Por seguridad, las zonas mostradas son aproximadas ({activeSightings.length} activos).
               </p>
             </div>
             <ShieldCheck className="w-5 h-5 text-[#5E8B76] shrink-0" />
@@ -641,12 +632,21 @@ export function PublicPetCard({
             zoom={14}
             mode="public"
             markers={mapMarkers}
+            selectedId={connectedSightingId}
+            onSelectMarker={(id) => setConnectedSightingId(id)}
             heightClass="h-72"
           />
 
-          {sightings.length > 0 && (
+          {pet.status === 'reunited' && activeSightings.length === 0 && (
+            <p className="mt-4 rounded-2xl bg-[#E3ECE6]/70 border border-[#C9D6CE] px-4 py-3 text-xs text-[#173F35]">
+              {pet.name} ya volvió a casa con su familia. Los eventos de avistamiento anteriores
+              fueron retirados del mapa.
+            </p>
+          )}
+
+          {activeSightings.length > 0 && (
             <ul className="mt-4 divide-y divide-[#EFEAE0]">
-              {sightings.slice(0, 4).map((s) => (
+              {activeSightings.slice(0, 4).map((s) => (
                 <li key={s.id} className="py-2.5 flex items-start justify-between gap-3 text-xs">
                   <span className="text-[#1E2B26]">{s.zoneLabel}</span>
                   <span className="text-[#55665E] whitespace-nowrap shrink-0">

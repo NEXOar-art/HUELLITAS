@@ -1,13 +1,17 @@
+import { doc, getDoc } from 'firebase/firestore';
 import { AnimatePresence, motion } from 'framer-motion';
-import { MapPin, RefreshCw, Upload, X } from 'lucide-react';
-import { ChangeEvent, FormEvent, useEffect, useState } from 'react';
-import { uploadPetPhoto } from '../lib/storage';
+import { CheckCircle2, MapPin, RefreshCw, Upload, X } from 'lucide-react';
+import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
+import { findNextAvailableCode, isOfficialCode } from '../lib/codes';
+import { db } from '../lib/firebase';
+import { PET_PHOTO_DOC_PREFIX, uploadPetPhoto } from '../lib/storage';
 import {
   clampString,
   DEFAULT_MAP_CENTER,
-  generatePetCode,
+  isValidPetCodeFormat,
   isValidPhotoUrl,
   jitterCoordinates,
+  normalizePetCode,
 } from '../lib/utils';
 import {
   CURATED_PHOTOS,
@@ -31,6 +35,7 @@ export interface PetFormPayload {
   traits: string;
   careNotes: string;
   photoUrl: string;
+  pendingPhotoDataUrl?: string;
   publicContactName: string;
   publicContactPhone: string;
   publicContactEmail: string;
@@ -56,6 +61,7 @@ interface PetFormModalProps {
   defaultContactEmail: string;
   editingPet: Pet | null;
   editingPrivate: PetPrivate | null;
+  usedPetCodes?: Set<string>;
   onClose: () => void;
   onSave: (payload: PetFormPayload, isEditing: boolean) => Promise<void>;
   onNotify: (msg: string, tone?: 'success' | 'info' | 'warning') => void;
@@ -69,6 +75,7 @@ export function PetFormModal({
   defaultContactEmail,
   editingPet,
   editingPrivate,
+  usedPetCodes,
   onClose,
   onSave,
   onNotify,
@@ -85,9 +92,7 @@ export function PetFormModal({
   const [traits, setTraits] = useState('');
   const [careNotes, setCareNotes] = useState('');
   const [photoUrl, setPhotoUrl] = useState(CURATED_PHOTOS[0].url);
-  const [publicContactName, setPublicContactName] = useState('');
   const [publicContactPhone, setPublicContactPhone] = useState('');
-  const [publicContactEmail, setPublicContactEmail] = useState('');
   const [shareContactPublicly, setShareContactPublicly] = useState(true);
   const [approxAreaName, setApproxAreaName] = useState('');
   const [rewardNote, setRewardNote] = useState('');
@@ -98,9 +103,15 @@ export function PetFormModal({
   const [vetPhone, setVetPhone] = useState('');
   const [privateNotes, setPrivateNotes] = useState('');
 
+  const [photoPreview, setPhotoPreview] = useState(CURATED_PHOTOS[0].url);
+  const [pendingPhotoDataUrl, setPendingPhotoDataUrl] = useState<string | undefined>(undefined);
+  const [codeStatus, setCodeStatus] = useState<'idle' | 'checking' | 'available' | 'taken' | 'invalid'>('idle');
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  const usedPetCodesRef = useRef(usedPetCodes);
+  usedPetCodesRef.current = usedPetCodes;
 
   useEffect(() => {
     if (!open) return;
@@ -116,9 +127,10 @@ export function PetFormModal({
       setTraits(editingPet.traits);
       setCareNotes(editingPet.careNotes);
       setPhotoUrl(editingPet.photoUrl);
-      setPublicContactName(editingPet.publicContactName);
+      setPhotoPreview(editingPet.photoUrl);
+      setPendingPhotoDataUrl(undefined);
+      setCodeStatus('idle');
       setPublicContactPhone(editingPet.publicContactPhone);
-      setPublicContactEmail(editingPet.publicContactEmail);
       setShareContactPublicly(editingPet.shareContactPublicly);
       setApproxAreaName(editingPet.approxAreaName);
       setRewardNote(editingPet.rewardNote);
@@ -132,7 +144,8 @@ export function PetFormModal({
       setVetPhone(editingPrivate?.vetPhone || '');
       setPrivateNotes(editingPrivate?.privateNotes || '');
     } else {
-      setPetCode(generatePetCode());
+      const suggested = findNextAvailableCode(usedPetCodesRef.current || new Set());
+      setPetCode(suggested ? suggested.code : '');
       setName('');
       setSpecies('perro');
       setBreed('');
@@ -142,9 +155,10 @@ export function PetFormModal({
       setTraits('');
       setCareNotes('');
       setPhotoUrl(CURATED_PHOTOS[0].url);
-      setPublicContactName(defaultContactName);
+      setPhotoPreview(CURATED_PHOTOS[0].url);
+      setPendingPhotoDataUrl(undefined);
+      setCodeStatus('idle');
       setPublicContactPhone(defaultContactPhone);
-      setPublicContactEmail(defaultContactEmail);
       setShareContactPublicly(true);
       setApproxAreaName('');
       setRewardNote('');
@@ -155,18 +169,62 @@ export function PetFormModal({
       setVetPhone('');
       setPrivateNotes('');
     }
-  }, [open, editingPet, editingPrivate, defaultContactName, defaultContactPhone, defaultContactEmail]);
+  }, [open, editingPet, editingPrivate, defaultContactPhone]);
+
+  // Real-time check that the chosen collar code is not already used
+  useEffect(() => {
+    if (!open || isEditing) return;
+    const normalized = normalizePetCode(petCode);
+    if (!normalized) {
+      setCodeStatus('idle');
+      return;
+    }
+    if (!isValidPetCodeFormat(normalized)) {
+      setCodeStatus('invalid');
+      return;
+    }
+    let cancelled = false;
+    setCodeStatus('checking');
+    const timer = window.setTimeout(async () => {
+      try {
+        const [petSnap, codeSnap] = await Promise.all([
+          getDoc(doc(db, 'pets', normalized)),
+          getDoc(doc(db, 'collarCodes', normalized)),
+        ]);
+        if (!cancelled) {
+          setCodeStatus(petSnap.exists() || codeSnap.exists() ? 'taken' : 'available');
+        }
+      } catch {
+        if (!cancelled) setCodeStatus('available');
+      }
+    }, 320);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [open, isEditing, petCode]);
 
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const normalized = normalizePetCode(petCode);
+    if (!isValidPetCodeFormat(normalized)) {
+      onNotify('Primero ingresá o elegí un código válido para el collar.', 'info');
+      return;
+    }
     setUploading(true);
-    const code = petCode || generatePetCode(name);
-    const result = await uploadPetPhoto(file, ownerId, code);
+    const result = await uploadPetPhoto(file, ownerId, normalized);
     setUploading(false);
-    if ('url' in result) {
-      setPhotoUrl(result.url);
-      onNotify('Fotografía subida a Firebase Storage.', 'success');
+    if ('photoUrl' in result) {
+      setPhotoUrl(result.photoUrl);
+      setPhotoPreview(result.previewUrl);
+      setPendingPhotoDataUrl(result.pendingDataUrl);
+      onNotify(
+        result.usedStorage
+          ? 'Fotografía de tu mascota subida correctamente.'
+          : 'Fotografía cargada y optimizada para guardar con la ficha.',
+        'success'
+      );
     } else {
       onNotify(result.error, 'warning');
     }
@@ -196,6 +254,15 @@ export function PetFormModal({
       setError('Ingresá el nombre de tu mascota.');
       return;
     }
+    const finalCode = isEditing ? editingPet!.petCode : normalizePetCode(petCode);
+    if (!isValidPetCodeFormat(finalCode)) {
+      setError('Ingresá un código de collar válido (mínimo 4 caracteres, letras/números y guiones).');
+      return;
+    }
+    if (!isEditing && codeStatus === 'taken') {
+      setError(`El código ${finalCode} ya está siendo usado por otra mascota. Ingresá otro código disponible.`);
+      return;
+    }
     if (!isValidPhotoUrl(photoUrl)) {
       setError('La URL de la fotografía debe comenzar con https:// o ser de la galería.');
       return;
@@ -203,7 +270,28 @@ export function PetFormModal({
 
     setError('');
     setSaving(true);
-    const finalCode = isEditing ? editingPet!.petCode : petCode || generatePetCode(cleanName);
+
+    // Authoritative uniqueness check before creating a new pet with a collar code
+    if (!isEditing) {
+      try {
+        const [petSnap, codeSnap] = await Promise.all([
+          getDoc(doc(db, 'pets', finalCode)),
+          getDoc(doc(db, 'collarCodes', finalCode)),
+        ]);
+        if (petSnap.exists() || codeSnap.exists()) {
+          setCodeStatus('taken');
+          setError(`El código ${finalCode} ya está siendo usado por otra mascota. Ingresá otro código disponible.`);
+          setSaving(false);
+          return;
+        }
+      } catch {
+        // Proceed; Firestore security rules still enforce uniqueness atomically
+      }
+    }
+
+    const finalPhotoUrl = pendingPhotoDataUrl
+      ? `${PET_PHOTO_DOC_PREFIX}${finalCode}`
+      : clampString(photoUrl, FIELD_LIMITS.photoUrl);
     const approx = jitterCoordinates(homeCoords.lat, homeCoords.lng);
 
     try {
@@ -218,10 +306,11 @@ export function PetFormModal({
           size,
           traits: clampString(traits, FIELD_LIMITS.traits),
           careNotes: clampString(careNotes, FIELD_LIMITS.careNotes),
-          photoUrl: clampString(photoUrl, FIELD_LIMITS.photoUrl),
-          publicContactName: clampString(publicContactName, FIELD_LIMITS.publicContactName),
+          photoUrl: finalPhotoUrl,
+          pendingPhotoDataUrl,
+          publicContactName: '',
           publicContactPhone: clampString(publicContactPhone, FIELD_LIMITS.publicContactPhone),
-          publicContactEmail: clampString(publicContactEmail, FIELD_LIMITS.publicContactEmail),
+          publicContactEmail: '',
           shareContactPublicly,
           approxAreaName: clampString(approxAreaName, FIELD_LIMITS.approxAreaName),
           approxLat: approx.lat,
@@ -266,18 +355,7 @@ export function PetFormModal({
             <div className="flex items-start justify-between gap-4 mb-6">
               <div>
                 <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#5E8B76] mb-1">
-                  <span>HUELLITAS · Código para el collar:</span>
-                  <span className="font-mono font-semibold text-[#173F35]">{petCode}</span>
-                  {!isEditing && (
-                    <button
-                      type="button"
-                      onClick={() => setPetCode(generatePetCode(name))}
-                      className="inline-flex items-center gap-1 text-[11px] text-[#5E8B76] hover:text-[#173F35] underline cursor-pointer"
-                    >
-                      <RefreshCw className="w-3 h-3" />
-                      <span>Generar otro</span>
-                    </button>
-                  )}
+                  <span>HUELLITAS · Identificación del collar</span>
                 </div>
                 <h2 className="font-display text-2xl font-semibold text-[#173F35]">
                   {isEditing ? `Editar ficha de ${editingPet?.name}` : 'Registrar nueva mascota'}
@@ -300,24 +378,81 @@ export function PetFormModal({
             )}
 
             <form onSubmit={handleSubmit} className="space-y-6">
+              {/* Collar Code section */}
+              <div className="rounded-2xl bg-[#E3ECE6]/75 border border-[#C9D6CE] p-5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-xs font-semibold text-[#173F35]">
+                    Código alfanumérico impreso en el collar *
+                  </label>
+                  {!isEditing && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = findNextAvailableCode(usedPetCodes || new Set());
+                        if (next) setPetCode(next.code);
+                      }}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#173F35] hover:underline cursor-pointer"
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                      <span>Usar código disponible sugerido</span>
+                    </button>
+                  )}
+                </div>
+                <input
+                  required
+                  type="text"
+                  disabled={isEditing}
+                  maxLength={FIELD_LIMITS.petCodeMax}
+                  value={petCode}
+                  onChange={(e) => setPetCode(e.target.value.toUpperCase())}
+                  placeholder="Ej.: HL-0001-XXXX"
+                  className="w-full h-11 px-4 rounded-xl border border-[#C9D6CE] bg-white font-mono text-sm font-semibold tracking-wider text-[#173F35] disabled:bg-[#EFEAE0] focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
+                />
+                {!isEditing && (
+                  <p className="text-[11px]">
+                    {codeStatus === 'checking' && (
+                      <span className="text-[#55665E]">Verificando disponibilidad del código...</span>
+                    )}
+                    {codeStatus === 'available' && (
+                      <span className="inline-flex items-center gap-1 text-[#173F35] font-medium">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#5E8B76]" />
+                        {isOfficialCode(petCode)
+                          ? 'Código oficial de HUELLITAS disponible.'
+                          : 'Código disponible para registrar.'}
+                      </span>
+                    )}
+                    {codeStatus === 'taken' && (
+                      <span className="text-[#9A3412] font-medium">
+                        Este código ya está asignado a otra mascota. Revisá el collar o elegí otro.
+                      </span>
+                    )}
+                    {codeStatus === 'invalid' && (
+                      <span className="text-[#9A3412]">
+                        Usá entre 4 y 32 caracteres (solo letras, números y guiones).
+                      </span>
+                    )}
+                  </p>
+                )}
+              </div>
+
               {/* Photo section */}
               <div className="rounded-2xl bg-white border border-[#E2DACB] p-5">
                 <h3 className="text-xs font-semibold text-[#173F35] mb-3">
-                  Fotografía principal
+                  Fotografía de tu mascota
                 </h3>
                 <div className="flex flex-col sm:flex-row gap-4 items-start">
                   <div className="w-28 h-28 rounded-2xl overflow-hidden bg-[#EFEAE0] border border-[#E2DACB] shrink-0">
                     <SafeImage
-                      src={photoUrl}
+                      src={photoPreview}
                       alt="Vista previa"
                       className="w-full h-full object-cover"
                     />
                   </div>
                   <div className="flex-1 space-y-3 w-full">
                     <div className="flex flex-wrap gap-2">
-                      <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#E3ECE6] text-[#173F35] text-xs font-medium hover:bg-[#D5E3DA] cursor-pointer transition-colors">
+                      <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#173F35] text-[#FAF8F4] text-xs font-medium hover:bg-[#102E26] cursor-pointer transition-colors">
                         <Upload className="w-3.5 h-3.5" />
-                        <span>{uploading ? 'Subiendo...' : 'Subir foto'}</span>
+                        <span>{uploading ? 'Cargando foto...' : 'Cargar foto desde tu dispositivo'}</span>
                         <input
                           type="file"
                           accept="image/*"
@@ -330,7 +465,11 @@ export function PetFormModal({
                         <button
                           key={preset.id}
                           type="button"
-                          onClick={() => setPhotoUrl(preset.url)}
+                          onClick={() => {
+                            setPhotoUrl(preset.url);
+                            setPhotoPreview(preset.url);
+                            setPendingPhotoDataUrl(undefined);
+                          }}
                           className={`w-9 h-9 rounded-lg overflow-hidden border-2 transition-all cursor-pointer ${
                             photoUrl === preset.url
                               ? 'border-[#173F35] scale-105'
@@ -349,9 +488,17 @@ export function PetFormModal({
                     <input
                       type="text"
                       maxLength={FIELD_LIMITS.photoUrl}
-                      value={photoUrl}
-                      onChange={(e) => setPhotoUrl(e.target.value)}
-                      placeholder="O pegá una URL HTTPS de fotografía"
+                      value={pendingPhotoDataUrl ? '' : photoUrl}
+                      onChange={(e) => {
+                        setPhotoUrl(e.target.value);
+                        setPhotoPreview(e.target.value);
+                        setPendingPhotoDataUrl(undefined);
+                      }}
+                      placeholder={
+                        pendingPhotoDataUrl
+                          ? 'Foto local lista para guardar con la ficha'
+                          : 'O pegá una URL HTTPS de fotografía'
+                      }
                       className="w-full h-10 px-3.5 rounded-xl border border-[#E2DACB] bg-[#FAF8F4] text-xs text-[#1E2B26] focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
                     />
                   </div>
@@ -367,12 +514,7 @@ export function PetFormModal({
                     type="text"
                     maxLength={FIELD_LIMITS.petName}
                     value={name}
-                    onChange={(e) => {
-                      setName(e.target.value);
-                      if (!isEditing && !name) {
-                        setPetCode(generatePetCode(e.target.value));
-                      }
-                    }}
+                    onChange={(e) => setName(e.target.value)}
                     placeholder="Ej.: Luna"
                     className="w-full h-11 px-4 rounded-xl border border-[#D4CBB9] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
                   />
@@ -465,15 +607,17 @@ export function PetFormModal({
                 </div>
               </div>
 
-              {/* Public Contact */}
+              {/* Public Contact (WhatsApp only — user identity stays 100% private) */}
               <div className="rounded-2xl bg-[#EFEAE0]/70 border border-[#E2DACB] p-5 space-y-4">
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <h3 className="text-xs font-semibold text-[#173F35]">
-                      Contacto visible al escanear el collar
+                      Contacto en la tarjeta pública (solo WhatsApp)
                     </h3>
                     <p className="text-[11px] text-[#55665E]">
-                      Si la mascota está marcada como «Perdida», se mostrará para facilitar su regreso.
+                      Tu nombre, correo y dirección son 100% privados y nunca se muestran a otros
+                      usuarios. En la ficha solo se verá la foto, el nombre de la mascota, sus
+                      características, dónde se extravió y el botón de WhatsApp.
                     </p>
                   </div>
                   <label className="inline-flex items-center gap-2 text-xs text-[#173F35] cursor-pointer shrink-0">
@@ -487,51 +631,35 @@ export function PetFormModal({
                   </label>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <input
-                    type="text"
-                    maxLength={FIELD_LIMITS.publicContactName}
-                    value={publicContactName}
-                    onChange={(e) => setPublicContactName(e.target.value)}
-                    placeholder="Nombre de contacto"
-                    className="h-10 px-3.5 rounded-xl border border-[#D4CBB9] bg-white text-xs focus:outline-none"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <input
                     type="tel"
                     maxLength={FIELD_LIMITS.publicContactPhone}
                     value={publicContactPhone}
                     onChange={(e) => setPublicContactPhone(e.target.value)}
-                    placeholder="Teléfono / WhatsApp"
-                    className="h-10 px-3.5 rounded-xl border border-[#D4CBB9] bg-white text-xs focus:outline-none"
+                    placeholder="WhatsApp (ej.: +54 9 11 ...)"
+                    aria-label="Número de WhatsApp de contacto"
+                    className="h-10 px-3.5 rounded-xl border border-[#D4CBB9] bg-white text-xs focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
                   />
-                  <input
-                    type="email"
-                    maxLength={FIELD_LIMITS.publicContactEmail}
-                    value={publicContactEmail}
-                    onChange={(e) => setPublicContactEmail(e.target.value)}
-                    placeholder="Correo electrónico"
-                    className="h-10 px-3.5 rounded-xl border border-[#D4CBB9] bg-white text-xs focus:outline-none"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <input
                     type="text"
                     maxLength={FIELD_LIMITS.approxAreaName}
                     value={approxAreaName}
                     onChange={(e) => setApproxAreaName(e.target.value)}
-                    placeholder="Barrio / zona aproximada (público)"
-                    className="h-10 px-3.5 rounded-xl border border-[#D4CBB9] bg-white text-xs focus:outline-none"
-                  />
-                  <input
-                    type="text"
-                    maxLength={FIELD_LIMITS.rewardNote}
-                    value={rewardNote}
-                    onChange={(e) => setRewardNote(e.target.value)}
-                    placeholder="Nota adicional o agradecimiento (opcional)"
-                    className="h-10 px-3.5 rounded-xl border border-[#D4CBB9] bg-white text-xs focus:outline-none"
+                    placeholder="¿Dónde se extravió? (barrio / zona)"
+                    aria-label="Zona aproximada donde se extravió"
+                    className="h-10 px-3.5 rounded-xl border border-[#D4CBB9] bg-white text-xs focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
                   />
                 </div>
+
+                <input
+                  type="text"
+                  maxLength={FIELD_LIMITS.rewardNote}
+                  value={rewardNote}
+                  onChange={(e) => setRewardNote(e.target.value)}
+                  placeholder="Nota adicional para ayudar a ubicarla (opcional)"
+                  className="w-full h-10 px-3.5 rounded-xl border border-[#D4CBB9] bg-white text-xs focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
+                />
               </div>
 
               {/* Private Home Location (stored ONLY in petPrivate) */}

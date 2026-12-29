@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { isStoredPetPhotoRef, resolvePetPhotoUrl } from '../lib/storage';
 import { PawMark } from './PawMark';
 
 interface SafeImageProps {
@@ -14,9 +15,37 @@ export function SafeImage({
   className = '',
   fallbackLabel,
 }: SafeImageProps) {
+  const [resolvedSrc, setResolvedSrc] = useState<string>(() =>
+    src && !isStoredPetPhotoRef(src) ? src : ''
+  );
   const [failed, setFailed] = useState(false);
 
-  if (!src || failed) {
+  useEffect(() => {
+    setFailed(false);
+    if (!src) {
+      setResolvedSrc('');
+      return;
+    }
+    if (!isStoredPetPhotoRef(src)) {
+      setResolvedSrc(src);
+      return;
+    }
+    let cancelled = false;
+    resolvePetPhotoUrl(src).then((url) => {
+      if (!cancelled) {
+        if (url) {
+          setResolvedSrc(url);
+        } else {
+          setFailed(true);
+        }
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [src]);
+
+  if (!resolvedSrc || failed) {
     return (
       <div
         className={`flex flex-col items-center justify-center bg-gradient-to-br from-[#E3ECE6] via-[#EFEAE0] to-[#E2DACB] text-[#173F35]/70 ${className}`}
@@ -35,7 +64,7 @@ export function SafeImage({
 
   return (
     <img
-      src={src}
+      src={resolvedSrc}
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}

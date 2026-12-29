@@ -19,9 +19,11 @@ import {
   Bell,
   BellOff,
   Check,
+  CheckCircle2,
   Copy,
   Edit3,
   ExternalLink,
+  Home,
   LogOut,
   MapPin,
   MessageCircle,
@@ -32,7 +34,9 @@ import {
   Trash2,
 } from 'lucide-react';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { findNextAvailableCode, getOfficialCodeSerial } from '../lib/codes';
 import { db, handleFirestoreError, logOut, OperationType } from '../lib/firebase';
+import { cachePetPhoto } from '../lib/storage';
 import {
   clampString,
   DEFAULT_MAP_CENTER,
@@ -95,8 +99,15 @@ export function OwnerDashboard({
   const [nfcPet, setNfcPet] = useState<Pet | null>(null);
   const [confirmDeletePet, setConfirmDeletePet] = useState<Pet | null>(null);
   const [selectedPetFilter, setSelectedPetFilter] = useState<string>('all');
+  const [sightingFilter, setSightingFilter] = useState<'active' | 'resolved'>('active');
+  const [resolvingPetCode, setResolvingPetCode] = useState<string | null>(null);
   const [selectedSightingId, setSelectedSightingId] = useState<string | null>(null);
   const [celebrating, setCelebrating] = useState(false);
+
+  const usedPetCodes = useMemo(
+    () => new Set(pets.map((p) => p.petCode.toUpperCase())),
+    [pets]
+  );
 
   const uid = user?.uid;
 
@@ -273,9 +284,9 @@ export function OwnerDashboard({
           traits: payload.traits,
           careNotes: payload.careNotes,
           photoUrl: payload.photoUrl,
-          publicContactName: payload.publicContactName,
+          publicContactName: '',
           publicContactPhone: payload.publicContactPhone,
-          publicContactEmail: payload.publicContactEmail,
+          publicContactEmail: '',
           shareContactPublicly: payload.shareContactPublicly,
           approxAreaName: payload.approxAreaName,
           approxLat: payload.approxLat,
@@ -300,7 +311,28 @@ export function OwnerDashboard({
         } else {
           batch.set(privateRef, privateData);
         }
+        if (payload.pendingPhotoDataUrl) {
+          const photoRef = doc(db, 'petPhotos', payload.petCode);
+          const photoSnap = await getDoc(photoRef);
+          const photoData = {
+            petCode: payload.petCode,
+            ownerId: uid,
+            dataUrl: payload.pendingPhotoDataUrl,
+            updatedAt: serverTimestamp(),
+          };
+          if (photoSnap.exists()) {
+            batch.update(photoRef, {
+              dataUrl: payload.pendingPhotoDataUrl,
+              updatedAt: serverTimestamp(),
+            });
+          } else {
+            batch.set(photoRef, photoData);
+          }
+        }
         await batch.commit();
+        if (payload.pendingPhotoDataUrl) {
+          cachePetPhoto(payload.petCode, payload.pendingPhotoDataUrl);
+        }
         setPetPrivates((prev) => ({
           ...prev,
           [payload.petCode]: { ...privateData, updatedAt: null },
@@ -320,9 +352,9 @@ export function OwnerDashboard({
           traits: payload.traits,
           careNotes: payload.careNotes,
           photoUrl: payload.photoUrl,
-          publicContactName: payload.publicContactName,
+          publicContactName: '',
           publicContactPhone: payload.publicContactPhone,
-          publicContactEmail: payload.publicContactEmail,
+          publicContactEmail: '',
           shareContactPublicly: payload.shareContactPublicly,
           status: 'safe' as PetStatus,
           alertsEnabled: true,
@@ -346,7 +378,26 @@ export function OwnerDashboard({
           privateNotes: payload.privateNotes,
           updatedAt: serverTimestamp(),
         });
+        batch.set(doc(db, 'collarCodes', payload.petCode), {
+          code: payload.petCode,
+          serial: getOfficialCodeSerial(payload.petCode),
+          petCode: payload.petCode,
+          ownerId: uid,
+          status: 'used',
+          claimedAt: serverTimestamp(),
+        });
+        if (payload.pendingPhotoDataUrl) {
+          batch.set(doc(db, 'petPhotos', payload.petCode), {
+            petCode: payload.petCode,
+            ownerId: uid,
+            dataUrl: payload.pendingPhotoDataUrl,
+            updatedAt: serverTimestamp(),
+          });
+        }
         await batch.commit();
+        if (payload.pendingPhotoDataUrl) {
+          cachePetPhoto(payload.petCode, payload.pendingPhotoDataUrl);
+        }
         const createdPet: Pet = {
           petCode: payload.petCode,
           ownerId: uid,
@@ -359,9 +410,9 @@ export function OwnerDashboard({
           traits: payload.traits,
           careNotes: payload.careNotes,
           photoUrl: payload.photoUrl,
-          publicContactName: payload.publicContactName,
+          publicContactName: '',
           publicContactPhone: payload.publicContactPhone,
-          publicContactEmail: payload.publicContactEmail,
+          publicContactEmail: '',
           shareContactPublicly: payload.shareContactPublicly,
           status: 'safe' as PetStatus,
           alertsEnabled: true,
@@ -401,7 +452,8 @@ export function OwnerDashboard({
 
   const handleCreateQuickSample = async () => {
     if (!uid) return;
-    const code = generatePetCode('Milo');
+    const suggested = findNextAvailableCode(usedPetCodes);
+    const code = suggested ? suggested.code : generatePetCode('Milo');
     const approx = jitterCoordinates(DEFAULT_MAP_CENTER.lat, DEFAULT_MAP_CENTER.lng);
     try {
       await handleSavePet(
@@ -416,9 +468,9 @@ export function OwnerDashboard({
           traits: 'Collar fino verde oscuro con medalla de bronce. Muy curioso y manso.',
           careNotes: 'Sin alergias conocidas. Se asusta con ruidos fuertes.',
           photoUrl: CURATED_PHOTOS[1].url,
-          publicContactName: displayName || user?.displayName || 'Propietario',
+          publicContactName: '',
           publicContactPhone: ownerPhone || '',
-          publicContactEmail: user?.email || '',
+          publicContactEmail: '',
           shareContactPublicly: true,
           approxAreaName: 'Zona céntrica',
           approxLat: approx.lat,
@@ -502,10 +554,97 @@ export function OwnerDashboard({
         batch.delete(doc(db, 'petPrivate', code));
       }
       await batch.commit();
+
+      // Release collar code and stored photo (best-effort for compatibility with older docs)
+      try {
+        await deleteDoc(doc(db, 'collarCodes', code));
+      } catch {
+        // Older record may not have a collarCodes document
+      }
+      try {
+        await deleteDoc(doc(db, 'petPhotos', code));
+      } catch {
+        // Record may not have a custom uploaded photo in petPhotos
+      }
+
       setConfirmDeletePet(null);
-      onNotify(`Se eliminó el registro de ${name}.`, 'info');
+      onNotify(`Se eliminó el registro de ${name} y se liberó el código ${code}.`, 'info');
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, `pets/${code}`);
+    }
+  };
+
+  const handleResolvePetEvents = async (pet: Pet) => {
+    setResolvingPetCode(pet.petCode);
+    try {
+      // 1. Deactivate all active public sightings for this pet so they leave the public map
+      const pubSnap = await getDocs(
+        query(collection(db, 'pets', pet.petCode, 'publicSightings'), limit(50))
+      );
+      const batch = writeBatch(db);
+      let batchOps = 0;
+
+      pubSnap.docs.forEach((d) => {
+        const data = d.data() as { active?: boolean };
+        if (data.active !== false) {
+          batch.update(d.ref, { active: false });
+          batchOps++;
+        }
+      });
+
+      // 2. Deactivate all active private sightings for this pet so they leave the private map
+      const activePriv = sightings.filter(
+        (s) => s.petCode === pet.petCode && s.active !== false
+      );
+      activePriv.forEach((s) => {
+        batch.update(doc(db, 'privateSightings', s.id), {
+          active: false,
+          isRead: true,
+        });
+        batchOps++;
+      });
+
+      // 3. Mark pet as reunited ("Llegó a casa")
+      batch.update(doc(db, 'pets', pet.petCode), {
+        status: 'reunited' as PetStatus,
+        updatedAt: serverTimestamp(),
+      });
+      batchOps++;
+
+      if (batchOps > 0) {
+        await batch.commit();
+      }
+
+      setCelebrating(true);
+      window.setTimeout(() => setCelebrating(false), 1800);
+      onNotify(
+        `¡Qué alegría! ${pet.name} llegó a casa y sus eventos fueron retirados del mapa.`,
+        'success'
+      );
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `pets/${pet.petCode}`);
+    } finally {
+      setResolvingPetCode(null);
+    }
+  };
+
+  const handleResolveSingleSighting = async (s: PrivateSighting) => {
+    try {
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'privateSightings', s.id), {
+        active: false,
+        isRead: true,
+      });
+      // Attempt matching publicSighting update if it exists
+      const pubRef = doc(db, 'pets', s.petCode, 'publicSightings', s.id);
+      const pubSnap = await getDoc(pubRef);
+      if (pubSnap.exists()) {
+        batch.update(pubRef, { active: false });
+      }
+      await batch.commit();
+      onNotify(`Evento de ${s.petName} retirado del mapa.`, 'success');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `privateSightings/${s.id}`);
     }
   };
 
@@ -548,15 +687,30 @@ export function OwnerDashboard({
     }
   };
 
-  const unreadCount = sightings.filter((s) => !s.isRead).length;
+  const activeSightingsCount = sightings.filter((s) => s.active !== false).length;
+  const activeSightingsByPet = useMemo(() => {
+    const counts = new Map<string, number>();
+    sightings.forEach((s) => {
+      if (s.active !== false) {
+        counts.set(s.petCode, (counts.get(s.petCode) || 0) + 1);
+      }
+    });
+    return counts;
+  }, [sightings]);
+
+  const unreadCount = sightings.filter((s) => !s.isRead && s.active !== false).length;
   const lostCount = pets.filter((p) => p.status === 'lost').length;
   const totalNfcWrites = pets.reduce((acc, p) => acc + (p.nfcWritesCount || 0), 0);
 
   const filteredSightings = useMemo(() => {
-    return selectedPetFilter === 'all'
-      ? sightings
-      : sightings.filter((s) => s.petCode === selectedPetFilter);
-  }, [sightings, selectedPetFilter]);
+    const byPet =
+      selectedPetFilter === 'all'
+        ? sightings
+        : sightings.filter((s) => s.petCode === selectedPetFilter);
+    return sightingFilter === 'active'
+      ? byPet.filter((s) => s.active !== false)
+      : byPet.filter((s) => s.active === false);
+  }, [sightings, selectedPetFilter, sightingFilter]);
 
   const privateMapMarkers: MapMarkerItem[] = useMemo(() => {
     const items: MapMarkerItem[] = [];
@@ -582,23 +736,26 @@ export function OwnerDashboard({
       }
     });
 
-    // Chronological order for route numbering
-    const ordered = [...filteredSightings].reverse();
-    ordered.forEach((s, idx) => {
-      items.push({
-        id: s.id,
-        lat: s.exactLat,
-        lng: s.exactLng,
-        label: `${s.petName} · Avistamiento #${idx + 1}`,
-        sublabel: `${formatFullDate(s.createdAt)} · ${s.finderMessage || 'Sin nota'}`,
-        kind: 'sighting',
-        indexNumber: idx + 1,
-        accuracyMeters: s.accuracyMeters,
+    // Plot only active sightings on the live map (resolved events leave the map)
+    if (sightingFilter === 'active') {
+      const ordered = [...filteredSightings].reverse();
+      ordered.forEach((s, idx) => {
+        items.push({
+          id: s.id,
+          lat: s.exactLat,
+          lng: s.exactLng,
+          label: `${s.petName} · Avistamiento #${idx + 1}`,
+          sublabel: `${formatFullDate(s.createdAt)} · ${s.finderMessage || 'Sin nota'}`,
+          kind: 'sighting',
+          indexNumber: idx + 1,
+          accuracyMeters: s.accuracyMeters,
+          pulsing: true,
+        });
       });
-    });
+    }
 
     return items;
-  }, [pets, petPrivates, filteredSightings, selectedPetFilter]);
+  }, [pets, petPrivates, filteredSightings, selectedPetFilter, sightingFilter]);
 
   // Signed-out gate for Soy Dueño
   if (!authReady) {
@@ -641,11 +798,11 @@ export function OwnerDashboard({
               </button>
             </div>
           </div>
-          <div className="md:col-span-6 min-h-[260px] bg-[#EFEAE0] relative">
+          <div className="md:col-span-6 min-h-[260px] bg-[#EFEAE0] relative overflow-hidden">
             <SafeImage
               src="/src/assets/images/owner_reunion_moment_1798487639877.jpg"
               alt="Propietaria feliz abrazando a su perro con HUELLITAS"
-              className="w-full h-full object-cover md:absolute md:inset-0"
+              className="w-full h-full object-cover md:absolute md:inset-0 huellitas-img-kenburns"
             />
           </div>
         </motion.div>
@@ -795,13 +952,13 @@ export function OwnerDashboard({
                     layout
                     initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="rounded-3xl overflow-hidden bg-white border border-[#E2DACB] flex flex-col"
+                    className="group rounded-3xl overflow-hidden bg-white border border-[#E2DACB] flex flex-col"
                   >
                     <div className="aspect-[4/3] w-full overflow-hidden bg-[#EFEAE0] relative">
                       <SafeImage
                         src={pet.photoUrl}
                         alt={`Fotografía de ${pet.name}`}
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
                         fallbackLabel={pet.name}
                       />
                     </div>
@@ -866,6 +1023,23 @@ export function OwnerDashboard({
                             </button>
                           ))}
                         </div>
+
+                        {/* Resolve active map events button ("Llegó a casa") */}
+                        {(activeSightingsByPet.get(pet.petCode) || 0) > 0 && (
+                          <button
+                            type="button"
+                            disabled={resolvingPetCode === pet.petCode}
+                            onClick={() => void handleResolvePetEvents(pet)}
+                            className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-[#173F35] text-[#FAF8F4] text-xs font-medium hover:bg-[#102E26] disabled:opacity-60 transition-colors cursor-pointer"
+                          >
+                            <Home className="w-3.5 h-3.5 shrink-0" />
+                            <span>
+                              {resolvingPetCode === pet.petCode
+                                ? 'Retirando del mapa...'
+                                : `Llegó a casa · Quitar del mapa (${activeSightingsByPet.get(pet.petCode)})`}
+                            </span>
+                          </button>
+                        )}
 
                         {/* Actions */}
                         <div className="grid grid-cols-2 gap-2">
@@ -993,25 +1167,73 @@ export function OwnerDashboard({
               />
             </div>
 
-            <div className="lg:col-span-5 bg-white border border-[#E2DACB] rounded-[2rem] p-6 flex flex-col max-h-[500px]">
-              <h3 className="font-display text-xl font-semibold text-[#173F35] mb-4">
-                Historial de avistamientos
-              </h3>
+            <div className="lg:col-span-5 bg-white border border-[#E2DACB] rounded-[2rem] p-6 flex flex-col max-h-[540px]">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h3 className="font-display text-xl font-semibold text-[#173F35]">
+                  Avistamientos
+                </h3>
+                <div className="flex items-center gap-1 p-0.5 rounded-xl bg-[#EFEAE0] border border-[#E2DACB]">
+                  <button
+                    type="button"
+                    onClick={() => setSightingFilter('active')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                      sightingFilter === 'active'
+                        ? 'bg-white text-[#173F35] shadow-sm'
+                        : 'text-[#55665E]'
+                    }`}
+                  >
+                    En el mapa ({activeSightingsCount})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSightingFilter('resolved')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                      sightingFilter === 'resolved'
+                        ? 'bg-white text-[#173F35] shadow-sm'
+                        : 'text-[#55665E]'
+                    }`}
+                  >
+                    Resueltos
+                  </button>
+                </div>
+              </div>
+
+              {sightingFilter === 'active' &&
+                selectedPetFilter !== 'all' &&
+                (activeSightingsByPet.get(selectedPetFilter) || 0) > 0 && (
+                  <button
+                    type="button"
+                    disabled={resolvingPetCode === selectedPetFilter}
+                    onClick={() => {
+                      const targetPet = pets.find((p) => p.petCode === selectedPetFilter);
+                      if (targetPet) void handleResolvePetEvents(targetPet);
+                    }}
+                    className="mb-3 w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-[#173F35] text-[#FAF8F4] text-xs font-medium hover:bg-[#102E26] disabled:opacity-60 cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Llegó a casa · Quitar todos del mapa</span>
+                  </button>
+                )}
+
               {filteredSightings.length === 0 ? (
                 <div className="flex-1 flex flex-col items-center justify-center text-center py-10">
                   <MapPin className="w-8 h-8 text-[#5E8B76]/60 mb-3" />
                   <p className="text-sm font-medium text-[#173F35] mb-1">
-                    Sin avistamientos todavía
+                    {sightingFilter === 'active'
+                      ? 'Sin eventos activos en el mapa'
+                      : 'Todavía no hay eventos resueltos'}
                   </p>
                   <p className="text-xs text-[#55665E] max-w-xs">
-                    Cuando alguien escanee el collar y conceda permiso de ubicación, aparecerá
-                    aquí en tiempo real.
+                    {sightingFilter === 'active'
+                      ? 'Cuando alguien escanee el collar y acepte el permiso GPS, quedará fijado aquí hasta que confirmes «Llegó a casa».'
+                      : 'Los avistamientos retirados del mapa quedarán guardados aquí como referencia.'}
                   </p>
                 </div>
               ) : (
                 <ul className="space-y-3 overflow-y-auto pr-1">
                   {filteredSightings.map((s) => {
                     const wa = sanitizePhoneForWhatsApp(s.finderPhone);
+                    const isActive = s.active !== false;
                     return (
                       <li
                         key={s.id}
@@ -1022,7 +1244,7 @@ export function OwnerDashboard({
                         className={`rounded-2xl border p-4 transition-colors cursor-pointer ${
                           selectedSightingId === s.id
                             ? 'border-[#173F35] bg-[#E3ECE6]/45'
-                            : !s.isRead
+                            : !s.isRead && isActive
                             ? 'border-[#E7C28D] bg-[#FEF3E2]/55'
                             : 'border-[#EFEAE0] bg-[#FAF8F4]'
                         }`}
@@ -1030,7 +1252,12 @@ export function OwnerDashboard({
                         <div className="flex items-start justify-between gap-2 mb-1">
                           <span className="text-sm font-semibold text-[#173F35]">
                             {s.petName}
-                            {!s.isRead && (
+                            {!isActive && (
+                              <span className="ml-2 text-[11px] font-medium text-[#5E8B76]">
+                                · En casa
+                              </span>
+                            )}
+                            {isActive && !s.isRead && (
                               <span className="ml-2 text-[11px] font-medium text-[#B45309]">
                                 · Nuevo
                               </span>
@@ -1047,7 +1274,7 @@ export function OwnerDashboard({
                           {s.exactLat.toFixed(5)}, {s.exactLng.toFixed(5)} · ±{Math.round(s.accuracyMeters)}m · {s.source.toUpperCase()}
                         </p>
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E2DACB]/70">
-                          <div className="flex items-center gap-2 text-xs">
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
                             {s.finderPhone && (
                               <>
                                 <a
@@ -1072,7 +1299,20 @@ export function OwnerDashboard({
                                 )}
                               </>
                             )}
-                            {!s.isRead && (
+                            {isActive && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void handleResolveSingleSighting(s);
+                                }}
+                                className="inline-flex items-center gap-1 text-[#173F35] font-medium hover:text-[#5E8B76] cursor-pointer"
+                              >
+                                <Home className="w-3 h-3" />
+                                <span>Llegó a casa</span>
+                              </button>
+                            )}
+                            {!s.isRead && isActive && (
                               <button
                                 type="button"
                                 onClick={(e) => {
@@ -1199,6 +1439,7 @@ export function OwnerDashboard({
         defaultContactEmail={user.email || ''}
         editingPet={editingPet}
         editingPrivate={editingPet ? petPrivates[editingPet.petCode] || null : null}
+        usedPetCodes={usedPetCodes}
         onClose={() => {
           setFormOpen(false);
           setEditingPet(null);

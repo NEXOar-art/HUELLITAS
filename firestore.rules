@@ -27,6 +27,10 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function isAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'gastonrobertogimenez@gmail.com';
+    }
+
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -48,7 +52,7 @@ service cloud.firestore {
     }
 
     // ---------------------------------------------------------
-    // Validation Blueprints (Anti-Update-Gap)
+    // Validation Blueprints
     // ---------------------------------------------------------
     function isValidUserProfile(data) {
       return data.keys().hasAll(['uid', 'displayName', 'email', 'notificationsEnabled', 'createdAt', 'updatedAt'])
@@ -106,6 +110,29 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidPetPhoto(data) {
+      return data.keys().hasAll(['petCode', 'ownerId', 'dataUrl', 'updatedAt'])
+        && data.keys().hasOnly(['petCode', 'ownerId', 'dataUrl', 'updatedAt'])
+        && isValidPetCode(data.petCode)
+        && isValidId(data.ownerId)
+        && isStr(data.dataUrl, 10, 200000)
+        && data.dataUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCollarCode(data) {
+      return data.keys().hasAll(['code', 'serial', 'petCode', 'ownerId', 'status', 'claimedAt'])
+        && data.keys().hasOnly(['code', 'serial', 'petCode', 'ownerId', 'status', 'claimedAt'])
+        && isValidPetCode(data.code)
+        && (data.serial is int || data.serial is float)
+        && data.serial >= 0
+        && data.serial <= 5000
+        && isValidPetCode(data.petCode)
+        && isValidId(data.ownerId)
+        && data.status == 'used'
+        && data.claimedAt is timestamp;
+    }
+
     function isValidPetPrivate(data) {
       return data.keys().hasAll([
           'petCode', 'ownerId', 'exactHomeAddress', 'exactHomeLat', 'exactHomeLng',
@@ -129,10 +156,10 @@ service cloud.firestore {
 
     function isValidPublicSighting(data) {
       return data.keys().hasAll([
-          'petCode', 'approxLat', 'approxLng', 'zoneLabel', 'source', 'finderNote', 'createdAt'
+          'petCode', 'approxLat', 'approxLng', 'zoneLabel', 'source', 'finderNote', 'active', 'createdAt'
         ])
         && data.keys().hasOnly([
-          'petCode', 'approxLat', 'approxLng', 'zoneLabel', 'source', 'finderNote', 'createdAt'
+          'petCode', 'approxLat', 'approxLng', 'zoneLabel', 'source', 'finderNote', 'active', 'createdAt'
         ])
         && isValidPetCode(data.petCode)
         && isValidLat(data.approxLat)
@@ -140,6 +167,7 @@ service cloud.firestore {
         && isStr(data.zoneLabel, 0, 100)
         && data.source in ['nfc', 'qr', 'web']
         && isStr(data.finderNote, 0, 300)
+        && data.active is bool
         && data.createdAt is timestamp;
     }
 
@@ -147,12 +175,12 @@ service cloud.firestore {
       return data.keys().hasAll([
           'petCode', 'petName', 'ownerId', 'exactLat', 'exactLng', 'accuracyMeters',
           'zoneLabel', 'source', 'finderName', 'finderPhone', 'finderMessage',
-          'isRead', 'createdAt'
+          'isRead', 'active', 'createdAt'
         ])
         && data.keys().hasOnly([
           'petCode', 'petName', 'ownerId', 'exactLat', 'exactLng', 'accuracyMeters',
           'zoneLabel', 'source', 'finderName', 'finderPhone', 'finderMessage',
-          'isRead', 'createdAt'
+          'isRead', 'active', 'createdAt'
         ])
         && isValidPetCode(data.petCode)
         && isStr(data.petName, 1, 60)
@@ -168,6 +196,7 @@ service cloud.firestore {
         && isStr(data.finderPhone, 0, 40)
         && isStr(data.finderMessage, 0, 400)
         && data.isRead is bool
+        && data.active is bool
         && data.createdAt is timestamp;
     }
 
@@ -196,6 +225,54 @@ service cloud.firestore {
     }
 
     // ---------------------------------------------------------
+    // CollarCodes (Registry of claimed alphanumeric codes — zero PII)
+    // ---------------------------------------------------------
+    match /collarCodes/{code} {
+      allow get: if isValidPetCode(code);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerId == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidPetCode(code)
+        && isValidCollarCode(incoming())
+        && incoming().code == code
+        && incoming().petCode == code
+        && incoming().ownerId == request.auth.uid
+        && incoming().claimedAt == request.time
+        && existsAfter(/databases/$(database)/documents/pets/$(code))
+        && getAfter(/databases/$(database)/documents/pets/$(code)).data.ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isVerifiedUser()
+        && isValidPetCode(code)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // ---------------------------------------------------------
+    // PetPhotos (Compressed pet photos when Storage is unavailable)
+    // ---------------------------------------------------------
+    match /petPhotos/{petCode} {
+      allow get: if isValidPetCode(petCode);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidPetCode(petCode)
+        && isValidPetPhoto(incoming())
+        && incoming().petCode == petCode
+        && incoming().ownerId == request.auth.uid
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/pets/$(petCode))
+        && getAfter(/databases/$(database)/documents/pets/$(petCode)).data.ownerId == request.auth.uid;
+      allow update: if isVerifiedUser()
+        && isValidPetCode(petCode)
+        && isValidPetPhoto(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().petCode == existing().petCode
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['dataUrl', 'updatedAt']);
+      allow delete: if isVerifiedUser()
+        && isValidPetCode(petCode)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // ---------------------------------------------------------
     // Pets (Public NFC/QR profiles; no exact home address/GPS)
     // ---------------------------------------------------------
     match /pets/{petCode} {
@@ -208,6 +285,8 @@ service cloud.firestore {
         && isValidPet(incoming())
         && incoming().petCode == petCode
         && incoming().ownerId == request.auth.uid
+        && incoming().publicContactName == ''
+        && incoming().publicContactEmail == ''
         && incoming().nfcWritesCount == 0
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
@@ -221,16 +300,17 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          // Action 1: Update pet profile details & contact privacy
-          incoming().diff(existing()).affectedKeys().hasOnly([
-            'name', 'species', 'breed', 'age', 'color', 'size', 'traits',
-            'careNotes', 'photoUrl', 'publicContactName', 'publicContactPhone',
-            'publicContactEmail', 'shareContactPublicly', 'approxAreaName',
-            'approxLat', 'approxLng', 'rewardNote', 'updatedAt'
-          ])
-          // Action 2: Update status (safe / lost / reunited) or alerts toggle
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'species', 'breed', 'age', 'color', 'size', 'traits',
+              'careNotes', 'photoUrl', 'publicContactName', 'publicContactPhone',
+              'publicContactEmail', 'shareContactPublicly', 'approxAreaName',
+              'approxLat', 'approxLng', 'rewardNote', 'updatedAt'
+            ])
+            && incoming().publicContactName == ''
+            && incoming().publicContactEmail == ''
+          )
           || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'alertsEnabled', 'rewardNote', 'updatedAt'])
-          // Action 3: Record NFC tag write count increment
           || (
             incoming().diff(existing()).affectedKeys().hasOnly(['nfcWritesCount', 'updatedAt'])
             && incoming().nfcWritesCount == existing().nfcWritesCount + 1
@@ -249,10 +329,19 @@ service cloud.firestore {
           && isValidId(sightingId)
           && isValidPublicSighting(incoming())
           && incoming().petCode == petCode
+          && incoming().active == true
           && incoming().createdAt == request.time
           && exists(/databases/$(database)/documents/pets/$(petCode))
           && get(/databases/$(database)/documents/pets/$(petCode)).data.alertsEnabled == true;
-        allow update: if false;
+        allow update: if isVerifiedUser()
+          && isValidPetCode(petCode)
+          && isValidId(sightingId)
+          && isValidPublicSighting(incoming())
+          && incoming().petCode == existing().petCode
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['active'])
+          && exists(/databases/$(database)/documents/pets/$(petCode))
+          && get(/databases/$(database)/documents/pets/$(petCode)).data.ownerId == request.auth.uid;
         allow delete: if isVerifiedUser()
           && isValidPetCode(petCode)
           && isValidId(sightingId)
@@ -301,6 +390,7 @@ service cloud.firestore {
         && isValidPrivateSighting(incoming())
         && incoming().createdAt == request.time
         && incoming().isRead == false
+        && incoming().active == true
         && exists(/databases/$(database)/documents/pets/$(incoming().petCode))
         && get(/databases/$(database)/documents/pets/$(incoming().petCode)).data.alertsEnabled == true
         && get(/databases/$(database)/documents/pets/$(incoming().petCode)).data.ownerId == incoming().ownerId;
@@ -311,7 +401,7 @@ service cloud.firestore {
         && incoming().ownerId == existing().ownerId
         && incoming().petCode == existing().petCode
         && incoming().createdAt == existing().createdAt
-        && incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'active']);
       allow delete: if isVerifiedUser()
         && isValidId(sightingId)
         && existing().ownerId == request.auth.uid;

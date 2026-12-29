@@ -116,11 +116,11 @@ export function LandingView({
             transition={{ duration: 0.8, delay: 0.12, ease: EASE_OUT }}
             className="lg:col-span-6 relative flex"
           >
-            <div className="relative w-full rounded-[2rem] overflow-hidden border border-[#E2DACB] bg-[#EFEAE0] min-h-[300px] lg:min-h-[420px]">
+            <div className="group relative w-full rounded-[2rem] overflow-hidden border border-[#E2DACB] bg-[#EFEAE0] min-h-[300px] lg:min-h-[420px]">
               <SafeImage
                 src="/src/assets/images/hero_huellitas_pet_1798487640443.jpg"
                 alt="Perro Golden Retriever con collar verde profundo y medalla inteligente de HUELLITAS"
-                className="w-full h-full object-cover lg:absolute lg:inset-0"
+                className="w-full h-full object-cover lg:absolute lg:inset-0 huellitas-img-kenburns group-hover:scale-105 transition-transform duration-700"
                 fallbackLabel="HUELLITAS"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#102E26]/65 via-transparent to-transparent" />
@@ -133,7 +133,7 @@ export function LandingView({
                     Un solo acercamiento abre la ficha y registra el avistamiento con permiso.
                   </p>
                 </div>
-                <div className="hidden sm:flex w-11 h-11 rounded-2xl bg-[#FAF8F4]/20 backdrop-blur-md items-center justify-center shrink-0">
+                <div className="hidden sm:flex w-11 h-11 rounded-2xl bg-[#FAF8F4]/20 backdrop-blur-md items-center justify-center shrink-0 huellitas-float">
                   <SmartphoneNfc className="w-5 h-5" />
                 </div>
               </div>
@@ -325,13 +325,14 @@ export function LandingView({
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.25 }}
             transition={{ duration: 0.6, ease: EASE_OUT }}
-            className="rounded-3xl overflow-hidden border border-[#E2DACB] bg-white flex flex-col"
+            whileHover={{ y: -5 }}
+            className="group rounded-3xl overflow-hidden border border-[#E2DACB] bg-white flex flex-col"
           >
             <div className="aspect-[4/3] overflow-hidden">
               <SafeImage
                 src="/src/assets/images/finder_collar_scan_1798487639448.jpg"
                 alt="Persona escaneando el collar HUELLITAS de un perro con su teléfono en el parque"
-                className="w-full h-full object-cover hover:scale-[1.03] transition-transform duration-500"
+                className="w-full h-full object-cover huellitas-img-kenburns group-hover:scale-105 transition-transform duration-700"
               />
             </div>
             <div className="p-6 md:p-7 flex-1 flex flex-col justify-between">
@@ -360,13 +361,14 @@ export function LandingView({
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.25 }}
             transition={{ duration: 0.6, delay: 0.1, ease: EASE_OUT }}
-            className="rounded-3xl overflow-hidden border border-[#E2DACB] bg-white flex flex-col"
+            whileHover={{ y: -5 }}
+            className="group rounded-3xl overflow-hidden border border-[#E2DACB] bg-white flex flex-col"
           >
             <div className="aspect-[4/3] overflow-hidden">
               <SafeImage
                 src="/src/assets/images/owner_reunion_moment_1798487639877.jpg"
                 alt="Propietaria abrazando felizmente a su perro reencontrado gracias a HUELLITAS"
-                className="w-full h-full object-cover hover:scale-[1.03] transition-transform duration-500"
+                className="w-full h-full object-cover huellitas-img-kenburns group-hover:scale-105 transition-transform duration-700"
               />
             </div>
             <div className="p-6 md:p-7 flex-1 flex flex-col justify-between">
@@ -422,6 +424,13 @@ export function LandingView({
               className="hover:text-[#173F35] transition-colors cursor-pointer"
             >
               Te Encontré
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('admin')}
+              className="hover:text-[#173F35] transition-colors cursor-pointer"
+            >
+              Administrar
             </button>
             <span>© {new Date().getFullYear()} HUELLITAS</span>
           </div>

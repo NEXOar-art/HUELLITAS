@@ -5,384 +5,151 @@
       "description": "Perfil privado del propietario registrado en HUELLITAS.",
       "type": "object",
       "properties": {
-        "uid": {
-          "type": "string",
-          "description": "UID de Firebase Authentication.",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "displayName": {
-          "type": "string",
-          "description": "Nombre visible del propietario.",
-          "maxLength": 80
-        },
-        "email": {
-          "type": "string",
-          "format": "email",
-          "description": "Correo electrónico del propietario.",
-          "maxLength": 120
-        },
-        "phone": {
-          "type": "string",
-          "description": "Teléfono principal de contacto privado.",
-          "maxLength": 40
-        },
-        "notificationsEnabled": {
-          "type": "boolean",
-          "description": "Si desea recibir avisos de avistamientos."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Fecha de creación (serverTimestamp)."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Fecha de última actualización (serverTimestamp)."
-        }
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "notificationsEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "displayName", "email", "notificationsEnabled", "createdAt", "updatedAt"]
     },
     "Pet": {
       "title": "Pet",
-      "description": "Ficha pública NFC/QR de una mascota registrada en HUELLITAS. Nunca almacena dirección ni coordenadas exactas del hogar.",
+      "description": "Ficha pública NFC/QR de una mascota registrada en HUELLITAS.",
       "type": "object",
       "properties": {
-        "petCode": {
-          "type": "string",
-          "description": "Código único NFC/QR de la mascota.",
-          "minLength": 4,
-          "maxLength": 32,
-          "pattern": "^[A-Z0-9\\-]+$"
-        },
-        "ownerId": {
-          "type": "string",
-          "description": "UID del propietario (inmutable).",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "name": {
-          "type": "string",
-          "description": "Nombre de la mascota.",
-          "minLength": 1,
-          "maxLength": 60
-        },
-        "species": {
-          "type": "string",
-          "enum": ["perro", "gato", "otro"],
-          "description": "Especie de la mascota."
-        },
-        "breed": {
-          "type": "string",
-          "description": "Raza o mestizaje.",
-          "maxLength": 60
-        },
-        "age": {
-          "type": "string",
-          "description": "Edad aproximada.",
-          "maxLength": 30
-        },
-        "color": {
-          "type": "string",
-          "description": "Color o patrón del pelaje.",
-          "maxLength": 60
-        },
-        "size": {
-          "type": "string",
-          "enum": ["pequeño", "mediano", "grande"],
-          "description": "Tamaño físico."
-        },
-        "traits": {
-          "type": "string",
-          "description": "Características y señas particulares.",
-          "maxLength": 400
-        },
-        "careNotes": {
-          "type": "string",
-          "description": "Cuidados especiales, alergias o medicación.",
-          "maxLength": 500
-        },
-        "photoUrl": {
-          "type": "string",
-          "description": "URL HTTPS o ruta local de fotografía.",
-          "maxLength": 500
-        },
-        "publicContactName": {
-          "type": "string",
-          "description": "Nombre de contacto visible al escanear el collar.",
-          "maxLength": 80
-        },
-        "publicContactPhone": {
-          "type": "string",
-          "description": "Teléfono visible de contacto de emergencia.",
-          "maxLength": 40
-        },
-        "publicContactEmail": {
-          "type": "string",
-          "description": "Correo opcional visible de contacto.",
-          "maxLength": 120
-        },
-        "shareContactPublicly": {
-          "type": "boolean",
-          "description": "Autorización explícita para mostrar teléfono/correo al escanear."
-        },
-        "status": {
-          "type": "string",
-          "enum": ["safe", "lost", "reunited"],
-          "description": "Estado actual: en casa, perdida o reencontrada."
-        },
-        "alertsEnabled": {
-          "type": "boolean",
-          "description": "Si recibe registros automáticos de avistamientos."
-        },
-        "approxAreaName": {
-          "type": "string",
-          "description": "Barrio o zona aproximada pública.",
-          "maxLength": 100
-        },
-        "approxLat": {
-          "type": "number",
-          "description": "Latitud aproximada pública (con desplazamiento de privacidad)."
-        },
-        "approxLng": {
-          "type": "number",
-          "description": "Longitud aproximada pública (con desplazamiento de privacidad)."
-        },
-        "rewardNote": {
-          "type": "string",
-          "description": "Mensaje adicional o recompensa opcional.",
-          "maxLength": 160
-        },
-        "nfcWritesCount": {
-          "type": "number",
-          "description": "Cantidad de grabaciones NFC realizadas."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Fecha de registro (serverTimestamp)."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Última modificación (serverTimestamp)."
-        }
+        "petCode": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "species": { "type": "string", "enum": ["perro", "gato", "otro"] },
+        "breed": { "type": "string", "maxLength": 60 },
+        "age": { "type": "string", "maxLength": 30 },
+        "color": { "type": "string", "maxLength": 60 },
+        "size": { "type": "string", "enum": ["pequeño", "mediano", "grande"] },
+        "traits": { "type": "string", "maxLength": 400 },
+        "careNotes": { "type": "string", "maxLength": 500 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "publicContactName": { "type": "string", "maxLength": 80 },
+        "publicContactPhone": { "type": "string", "maxLength": 40 },
+        "publicContactEmail": { "type": "string", "maxLength": 120 },
+        "shareContactPublicly": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["safe", "lost", "reunited"] },
+        "alertsEnabled": { "type": "boolean" },
+        "approxAreaName": { "type": "string", "maxLength": 100 },
+        "approxLat": { "type": "number" },
+        "approxLng": { "type": "number" },
+        "rewardNote": { "type": "string", "maxLength": 160 },
+        "nfcWritesCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "petCode",
-        "ownerId",
-        "name",
-        "species",
-        "breed",
-        "age",
-        "color",
-        "size",
-        "traits",
-        "careNotes",
-        "photoUrl",
-        "publicContactName",
-        "publicContactPhone",
-        "publicContactEmail",
-        "shareContactPublicly",
-        "status",
-        "alertsEnabled",
-        "approxAreaName",
-        "approxLat",
-        "approxLng",
-        "rewardNote",
-        "nfcWritesCount",
-        "createdAt",
-        "updatedAt"
+        "petCode", "ownerId", "name", "species", "breed", "age", "color", "size",
+        "traits", "careNotes", "photoUrl", "publicContactName", "publicContactPhone",
+        "publicContactEmail", "shareContactPublicly", "status", "alertsEnabled",
+        "approxAreaName", "approxLat", "approxLng", "rewardNote", "nfcWritesCount",
+        "createdAt", "updatedAt"
       ]
+    },
+    "PetPhoto": {
+      "title": "PetPhoto",
+      "description": "Fotografía comprimida de la mascota cuando Firebase Storage no está disponible.",
+      "type": "object",
+      "properties": {
+        "petCode": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dataUrl": { "type": "string", "maxLength": 200000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["petCode", "ownerId", "dataUrl", "updatedAt"]
+    },
+    "CollarCode": {
+      "title": "CollarCode",
+      "description": "Registro sin PII de los códigos alfanuméricos preestablecidos ya utilizados por mascotas.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "serial": { "type": "number" },
+        "petCode": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["used"] },
+        "claimedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "serial", "petCode", "ownerId", "status", "claimedAt"]
     },
     "PetPrivate": {
       "title": "PetPrivate",
-      "description": "Datos privados del propietario y ubicación exacta del hogar (aislado de acceso público).",
+      "description": "Datos privados del propietario y ubicación exacta del hogar.",
       "type": "object",
       "properties": {
-        "petCode": {
-          "type": "string",
-          "maxLength": 32,
-          "pattern": "^[A-Z0-9\\-]+$"
-        },
-        "ownerId": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "exactHomeAddress": {
-          "type": "string",
-          "maxLength": 200
-        },
-        "exactHomeLat": {
-          "type": "number"
-        },
-        "exactHomeLng": {
-          "type": "number"
-        },
-        "microchipId": {
-          "type": "string",
-          "maxLength": 60
-        },
-        "vetName": {
-          "type": "string",
-          "maxLength": 100
-        },
-        "vetPhone": {
-          "type": "string",
-          "maxLength": 40
-        },
-        "privateNotes": {
-          "type": "string",
-          "maxLength": 500
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "petCode": { "type": "string", "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exactHomeAddress": { "type": "string", "maxLength": 200 },
+        "exactHomeLat": { "type": "number" },
+        "exactHomeLng": { "type": "number" },
+        "microchipId": { "type": "string", "maxLength": 60 },
+        "vetName": { "type": "string", "maxLength": 100 },
+        "vetPhone": { "type": "string", "maxLength": 40 },
+        "privateNotes": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "petCode",
-        "ownerId",
-        "exactHomeAddress",
-        "exactHomeLat",
-        "exactHomeLng",
-        "microchipId",
-        "vetName",
-        "vetPhone",
-        "privateNotes",
-        "updatedAt"
+        "petCode", "ownerId", "exactHomeAddress", "exactHomeLat", "exactHomeLng",
+        "microchipId", "vetName", "vetPhone", "privateNotes", "updatedAt"
       ]
     },
     "PublicSighting": {
       "title": "PublicSighting",
-      "description": "Avistamiento público con coordenadas aproximadas para el mapa público de HUELLITAS.",
+      "description": "Avistamiento público aproximado visible en el mapa hasta que el dueño indique que la mascota llegó a casa.",
       "type": "object",
       "properties": {
-        "petCode": {
-          "type": "string",
-          "maxLength": 32,
-          "pattern": "^[A-Z0-9\\-]+$"
-        },
-        "approxLat": {
-          "type": "number"
-        },
-        "approxLng": {
-          "type": "number"
-        },
-        "zoneLabel": {
-          "type": "string",
-          "maxLength": 100
-        },
-        "source": {
-          "type": "string",
-          "enum": ["nfc", "qr", "web"]
-        },
-        "finderNote": {
-          "type": "string",
-          "maxLength": 300
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "petCode": { "type": "string", "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "approxLat": { "type": "number" },
+        "approxLng": { "type": "number" },
+        "zoneLabel": { "type": "string", "maxLength": 100 },
+        "source": { "type": "string", "enum": ["nfc", "qr", "web"] },
+        "finderNote": { "type": "string", "maxLength": 300 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["petCode", "approxLat", "approxLng", "zoneLabel", "source", "finderNote", "createdAt"]
+      "required": ["petCode", "approxLat", "approxLng", "zoneLabel", "source", "finderNote", "active", "createdAt"]
     },
     "PrivateSighting": {
       "title": "PrivateSighting",
-      "description": "Avistamiento privado con coordenadas exactas GPS y mensaje/contacto opcional de quien encontró la mascota.",
+      "description": "Avistamiento privado exacto visible únicamente por el propietario.",
       "type": "object",
       "properties": {
-        "petCode": {
-          "type": "string",
-          "maxLength": 32,
-          "pattern": "^[A-Z0-9\\-]+$"
-        },
-        "petName": {
-          "type": "string",
-          "maxLength": 60
-        },
-        "ownerId": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "exactLat": {
-          "type": "number"
-        },
-        "exactLng": {
-          "type": "number"
-        },
-        "accuracyMeters": {
-          "type": "number"
-        },
-        "zoneLabel": {
-          "type": "string",
-          "maxLength": 100
-        },
-        "source": {
-          "type": "string",
-          "enum": ["nfc", "qr", "web"]
-        },
-        "finderName": {
-          "type": "string",
-          "maxLength": 80
-        },
-        "finderPhone": {
-          "type": "string",
-          "maxLength": 40
-        },
-        "finderMessage": {
-          "type": "string",
-          "maxLength": 400
-        },
-        "isRead": {
-          "type": "boolean"
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "petCode": { "type": "string", "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "petName": { "type": "string", "maxLength": 60 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "exactLat": { "type": "number" },
+        "exactLng": { "type": "number" },
+        "accuracyMeters": { "type": "number" },
+        "zoneLabel": { "type": "string", "maxLength": 100 },
+        "source": { "type": "string", "enum": ["nfc", "qr", "web"] },
+        "finderName": { "type": "string", "maxLength": 80 },
+        "finderPhone": { "type": "string", "maxLength": 40 },
+        "finderMessage": { "type": "string", "maxLength": 400 },
+        "isRead": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "petCode",
-        "petName",
-        "ownerId",
-        "exactLat",
-        "exactLng",
-        "accuracyMeters",
-        "zoneLabel",
-        "source",
-        "finderName",
-        "finderPhone",
-        "finderMessage",
-        "isRead",
-        "createdAt"
+        "petCode", "petName", "ownerId", "exactLat", "exactLng", "accuracyMeters",
+        "zoneLabel", "source", "finderName", "finderPhone", "finderMessage",
+        "isRead", "active", "createdAt"
       ]
     }
   },
   "firestore": {
-    "/users/{userId}": {
-      "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Perfiles privados de propietarios autenticados."
-    },
-    "/pets/{petCode}": {
-      "schema": { "$ref": "#/entities/Pet" },
-      "description": "Fichas públicas NFC/QR de mascotas indexadas por código único."
-    },
-    "/petPrivate/{petCode}": {
-      "schema": { "$ref": "#/entities/PetPrivate" },
-      "description": "Dirección exacta, coordenadas del hogar, microchip y datos veterinarios (solo propietario)."
-    },
-    "/pets/{petCode}/publicSightings/{sightingId}": {
-      "schema": { "$ref": "#/entities/PublicSighting" },
-      "description": "Avistamientos con ubicación aproximada visibles en la ficha pública."
-    },
-    "/privateSightings/{sightingId}": {
-      "schema": { "$ref": "#/entities/PrivateSighting" },
-      "description": "Avistamientos con ubicación exacta GPS visibles únicamente por el propietario de la mascota."
-    }
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Perfiles privados de propietarios." },
+    "/pets/{petCode}": { "schema": { "$ref": "#/entities/Pet" }, "description": "Fichas públicas NFC/QR de mascotas." },
+    "/petPhotos/{petCode}": { "schema": { "$ref": "#/entities/PetPhoto" }, "description": "Fotografías comprimidas de mascotas." },
+    "/collarCodes/{code}": { "schema": { "$ref": "#/entities/CollarCode" }, "description": "Códigos de collar asignados (sin PII)." },
+    "/petPrivate/{petCode}": { "schema": { "$ref": "#/entities/PetPrivate" }, "description": "Datos privados del hogar." },
+    "/pets/{petCode}/publicSightings/{sightingId}": { "schema": { "$ref": "#/entities/PublicSighting" }, "description": "Avistamientos públicos aproximados activos." },
+    "/privateSightings/{sightingId}": { "schema": { "$ref": "#/entities/PrivateSighting" }, "description": "Avistamientos privados exactos del propietario." }
   }
 }

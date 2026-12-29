@@ -10,7 +10,16 @@ export type AppView =
   | 'owner'
   | 'finder'
   | 'pet'
-  | 'how-it-works';
+  | 'admin';
+
+export interface CollarCode {
+  code: string;
+  serial: number;
+  petCode: string;
+  ownerId: string;
+  status: 'used';
+  claimedAt?: Timestamp | null;
+}
 
 export interface UserProfile {
   uid: string;
@@ -70,6 +79,7 @@ export interface PublicSighting {
   zoneLabel: string;
   source: SightingSource;
   finderNote: string;
+  active?: boolean;
   createdAt?: Timestamp | null;
 }
 
@@ -87,6 +97,7 @@ export interface PrivateSighting {
   finderPhone: string;
   finderMessage: string;
   isRead: boolean;
+  active?: boolean;
   createdAt?: Timestamp | null;
 }
 

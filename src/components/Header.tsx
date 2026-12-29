@@ -21,21 +21,10 @@ export function Header({
     { id: 'landing', label: 'Inicio' },
     { id: 'owner', label: 'Soy Dueño' },
     { id: 'finder', label: 'Te Encontré' },
-    { id: 'how-it-works', label: 'Cómo funciona' },
+    { id: 'admin', label: 'Administrar' },
   ];
 
   const handleNavClick = (id: AppView) => {
-    if (id === 'how-it-works') {
-      if (currentView !== 'landing') {
-        onNavigate('landing');
-        window.setTimeout(() => {
-          document.getElementById('como-funciona')?.scrollIntoView({ behavior: 'smooth' });
-        }, 120);
-      } else {
-        document.getElementById('como-funciona')?.scrollIntoView({ behavior: 'smooth' });
-      }
-      return;
-    }
     onNavigate(id);
   };
 

@@ -49,6 +49,124 @@
   border: none;
 }
 
+@keyframes huellitas-radar-ping {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.88;
+  }
+  75% {
+    transform: scale(2.55);
+    opacity: 0.1;
+  }
+  100% {
+    transform: scale(2.85);
+    opacity: 0;
+  }
+}
+
+@keyframes huellitas-beacon-blink {
+  0%, 100% {
+    opacity: 1;
+    box-shadow: 0 0 0 4px rgba(180, 83, 9, 0.34), 0 4px 14px rgba(154, 52, 18, 0.42);
+  }
+  50% {
+    opacity: 0.72;
+    box-shadow: 0 0 0 11px rgba(180, 83, 9, 0.12), 0 4px 18px rgba(154, 52, 18, 0.25);
+  }
+}
+
+@keyframes huellitas-beacon-blink-green {
+  0%, 100% {
+    opacity: 1;
+    box-shadow: 0 0 0 4px rgba(94, 139, 118, 0.42);
+  }
+  50% {
+    opacity: 0.65;
+    box-shadow: 0 0 0 12px rgba(94, 139, 118, 0.1);
+  }
+}
+
+.huellitas-gps-pulse-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.huellitas-gps-ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  border: 2.5px solid #B45309;
+  background: rgba(180, 83, 9, 0.18);
+  animation: huellitas-radar-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+  pointer-events: none;
+}
+
+.huellitas-gps-ring-green {
+  position: absolute;
+  inset: -6px;
+  border-radius: 9999px;
+  border: 2.5px solid #173F35;
+  background: rgba(94, 139, 118, 0.22);
+  animation: huellitas-radar-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+  pointer-events: none;
+}
+
+.huellitas-gps-ring-delayed {
+  animation-delay: 0.8s;
+}
+
+.huellitas-gps-core-blink {
+  animation: huellitas-beacon-blink 1.2s ease-in-out infinite;
+}
+
+.huellitas-gps-core-blink-green {
+  animation: huellitas-beacon-blink-green 1.2s ease-in-out infinite;
+}
+
+@keyframes huellitas-ken-burns {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.075) translate3d(-1.2%, -1%, 0);
+  }
+  100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes huellitas-float-gentle {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.huellitas-img-kenburns {
+  animation: huellitas-ken-burns 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+.huellitas-float {
+  animation: huellitas-float-gentle 4.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .huellitas-gps-ring,
+  .huellitas-gps-ring-green,
+  .huellitas-gps-core-blink,
+  .huellitas-gps-core-blink-green,
+  .huellitas-img-kenburns,
+  .huellitas-float {
+    animation: none;
+  }
+}
+
 /* Clean print layout for collar QR cards & lost-pet posters */
 @media print {
   body {

@@ -59,6 +59,7 @@ export function isValidPhotoUrl(url: string): boolean {
   const trimmed = url.trim();
   if (!trimmed) return true;
   if (trimmed.startsWith('/src/assets/')) return true;
+  if (trimmed.startsWith('huellitas-photo:')) return true;
   try {
     const parsed = new URL(trimmed);
     return parsed.protocol === 'https:' || parsed.protocol === 'http:';
@@ -118,9 +119,9 @@ export const DEMO_PET: Pet = {
   careNotes:
     'Alérgica al pollo. Toma un comprimido masticable por la mañana. Por favor ofrecerle agua fresca y mantenerla en un lugar tranquilo.',
   photoUrl: '/src/assets/images/hero_huellitas_pet_1798487640443.jpg',
-  publicContactName: 'Camila Fernández',
+  publicContactName: '',
   publicContactPhone: '+54 9 11 5555-0192',
-  publicContactEmail: 'camila.ejemplo@huellitas.app',
+  publicContactEmail: '',
   shareContactPublicly: true,
   status: 'lost',
   alertsEnabled: true,

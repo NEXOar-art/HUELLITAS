@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import {
   ArrowRight,
   MapPin,
+  MessageCircle,
   Search,
   SmartphoneNfc,
   Sparkles,
@@ -10,7 +11,12 @@ import {
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { isWebNfcSupported, startNfcScan } from '../lib/nfc';
-import { DEMO_PET_CODE, isValidPetCodeFormat, normalizePetCode } from '../lib/utils';
+import {
+  DEMO_PET_CODE,
+  isValidPetCodeFormat,
+  normalizePetCode,
+  sanitizePhoneForWhatsApp,
+} from '../lib/utils';
 import { Pet, PetSpecies, SPECIES_LABELS } from '../types';
 import { PawMark } from './PawMark';
 import { SafeImage } from './SafeImage';
@@ -70,7 +76,7 @@ export function FinderView({ onOpenPetCode, onNotify }: FinderViewProps) {
     const urlMatch = raw.match(/\/mascota\/([^/?#]+)/i);
     const normalized = normalizePetCode(urlMatch && urlMatch[1] ? decodeURIComponent(urlMatch[1]) : raw);
     if (!isValidPetCodeFormat(normalized)) {
-      setCodeError('Ingresá un código válido del collar (ej.: HUE-LUNA-4K2P o DEMO-LUNA).');
+      setCodeError('Ingresá un código válido del collar (ej.: HL-0001-XXXX o DEMO-LUNA).');
       return;
     }
     setCodeError('');
@@ -152,7 +158,7 @@ export function FinderView({ onOpenPetCode, onNotify }: FinderViewProps) {
                     setCodeInput(e.target.value.toUpperCase());
                     if (codeError) setCodeError('');
                   }}
-                  placeholder="Ej.: HUE-LUNA-4K2P"
+                  placeholder="Ej.: HL-0001-XXXX"
                   aria-label="Código único de la mascota"
                   className="w-full h-12 pl-11 pr-4 rounded-2xl border border-[#D4CBB9] bg-white font-mono text-sm tracking-wide text-[#173F35] placeholder:text-[#55665E]/60 focus:outline-none focus:ring-2 focus:ring-[#173F35]/25 focus:border-[#173F35]"
                 />
@@ -298,47 +304,78 @@ export function FinderView({ onOpenPetCode, onNotify }: FinderViewProps) {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredLost.map((pet, idx) => (
-              <motion.button
-                key={pet.petCode}
-                type="button"
-                onClick={() => onOpenPetCode(pet.petCode, 'web')}
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: idx * 0.05, duration: 0.4 }}
-                whileHover={{ y: -4 }}
-                className="text-left rounded-3xl overflow-hidden bg-white border border-[#E2DACB] hover:border-[#5E8B76] transition-colors flex flex-col cursor-pointer"
-              >
-                <div className="aspect-[4/3] w-full overflow-hidden bg-[#EFEAE0]">
-                  <SafeImage
-                    src={pet.photoUrl}
-                    alt={`Fotografía de ${pet.name}`}
-                    className="w-full h-full object-cover"
-                    fallbackLabel={pet.name}
-                  />
-                </div>
-                <div className="p-5 flex-1 flex flex-col justify-between">
-                  <div>
-                    <div className="text-xs text-[#9A3412] font-medium mb-1">
-                      Alerta activa · {SPECIES_LABELS[pet.species]}
+            {filteredLost.map((pet, idx) => {
+              const waPhone = sanitizePhoneForWhatsApp(pet.publicContactPhone);
+              return (
+                <motion.article
+                  key={pet.petCode}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => onOpenPetCode(pet.petCode, 'web')}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onOpenPetCode(pet.petCode, 'web');
+                    }
+                  }}
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: idx * 0.05, duration: 0.4 }}
+                  whileHover={{ y: -4 }}
+                  className="group text-left rounded-3xl overflow-hidden bg-white border border-[#E2DACB] hover:border-[#5E8B76] transition-colors flex flex-col cursor-pointer"
+                >
+                  <div className="aspect-[4/3] w-full overflow-hidden bg-[#EFEAE0]">
+                    <SafeImage
+                      src={pet.photoUrl}
+                      alt={`Fotografía de ${pet.name}`}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
+                      fallbackLabel={pet.name}
+                    />
+                  </div>
+                  <div className="p-5 flex-1 flex flex-col justify-between gap-3">
+                    <div>
+                      <div className="text-xs text-[#9A3412] font-medium mb-1">
+                        Alerta activa · {SPECIES_LABELS[pet.species]}
+                      </div>
+                      <h3 className="font-display text-xl font-semibold text-[#173F35] mb-1">
+                        {pet.name}
+                      </h3>
+                      <p className="text-xs text-[#55665E] mb-2">
+                        {[pet.breed, pet.color, pet.age].filter(Boolean).join(' · ') || 'Sin detalles adicionales'}
+                      </p>
+                      {pet.traits && (
+                        <p className="text-xs text-[#1E2B26]/85 line-clamp-2 leading-relaxed">
+                          {pet.traits}
+                        </p>
+                      )}
                     </div>
-                    <h3 className="font-display text-xl font-semibold text-[#173F35] mb-1">
-                      {pet.name}
-                    </h3>
-                    <p className="text-xs text-[#55665E] mb-3">
-                      {[pet.breed, pet.color, pet.age].filter(Boolean).join(' · ') || 'Sin detalles adicionales'}
-                    </p>
+                    <div className="pt-3 border-t border-[#EFEAE0] space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 text-xs text-[#55665E]">
+                        <span className="inline-flex items-center gap-1 truncate">
+                          <MapPin className="w-3.5 h-3.5 text-[#B45309] shrink-0" />
+                          <span className="truncate">{pet.approxAreaName || 'Zona aproximada'}</span>
+                        </span>
+                        <span className="font-mono text-[#173F35] shrink-0">{pet.petCode}</span>
+                      </div>
+                      {waPhone && (
+                        <a
+                          href={`https://wa.me/${waPhone}?text=${encodeURIComponent(
+                            `Hola! Vi la alerta de ${pet.name} en HUELLITAS (${pet.petCode}).`
+                          )}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[#173F35] text-[#FAF8F4] text-xs font-medium hover:bg-[#102E26] transition-colors"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          <span>WhatsApp</span>
+                        </a>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between gap-2 pt-3 border-t border-[#EFEAE0] text-xs text-[#55665E]">
-                    <span className="inline-flex items-center gap-1 truncate">
-                      <MapPin className="w-3.5 h-3.5 text-[#5E8B76] shrink-0" />
-                      <span className="truncate">{pet.approxAreaName || 'Zona aproximada'}</span>
-                    </span>
-                    <span className="font-mono text-[#173F35] shrink-0">{pet.petCode}</span>
-                  </div>
-                </div>
-              </motion.button>
-            ))}
+                </motion.article>
+              );
+            })}
           </div>
         )}
       </section>

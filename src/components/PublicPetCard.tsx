@@ -441,9 +441,10 @@ export function PublicPetCard({
       id: s.id,
       lat: s.approxLat,
       lng: s.approxLng,
-      label: s.zoneLabel || 'Avistamiento aproximado',
+      label: `${pet.name} · ${s.zoneLabel || 'Avistamiento aproximado'}`,
       sublabel: `${formatRelativeDate(s.createdAt)} · ${s.finderNote}`,
       kind: 'approx',
+      species: pet.species,
       pulsing: s.id === connectedSightingId || (geoState === 'registered' && s.id === activeSightings[0]?.id),
     }));
     if (list.length === 0) {
@@ -454,6 +455,7 @@ export function PublicPetCard({
         label: pet.approxAreaName || 'Zona habitual aproximada',
         sublabel: 'Referencia protegida',
         kind: 'approx',
+        species: pet.species,
         pulsing: geoState === 'requesting',
       });
     }

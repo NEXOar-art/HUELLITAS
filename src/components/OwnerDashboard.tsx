@@ -823,6 +823,7 @@ export function OwnerDashboard({
 
     // Plot only active sightings on the live map (resolved events leave the map)
     if (sightingFilter === 'active') {
+      const petSpeciesByCode = new Map(pets.map((p) => [p.petCode, p.species]));
       const ordered = [...filteredSightings].reverse();
       ordered.forEach((s, idx) => {
         items.push({
@@ -832,6 +833,7 @@ export function OwnerDashboard({
           label: `${s.petName} · Avistamiento #${idx + 1}`,
           sublabel: `${formatFullDate(s.createdAt)} · ${s.finderMessage || 'Sin nota'}`,
           kind: 'sighting',
+          species: petSpeciesByCode.get(s.petCode),
           indexNumber: idx + 1,
           accuracyMeters: s.accuracyMeters,
           pulsing: true,

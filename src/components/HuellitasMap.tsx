@@ -1,6 +1,7 @@
 import L from 'leaflet';
 import { Crosshair, Maximize2, Minus, Plus } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { PetSpecies, SPECIES_LABELS } from '../types';
 
 export interface MapMarkerItem {
   id: string;
@@ -9,6 +10,7 @@ export interface MapMarkerItem {
   label: string;
   sublabel?: string;
   kind: 'home' | 'sighting' | 'approx';
+  species?: PetSpecies;
   indexNumber?: number;
   accuracyMeters?: number;
   /** Shows a live blinking radar beacon when the finder GPS is connected */
@@ -34,11 +36,42 @@ function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
+function getSpeciesSvg(species: PetSpecies, accentColor: string, size = 20): string {
+  if (species === 'perro') {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <ellipse cx="4.8" cy="11.5" rx="2.6" ry="5" transform="rotate(-14 4.8 11.5)" fill="#FAF8F4"/>
+      <ellipse cx="19.2" cy="11.5" rx="2.6" ry="5" transform="rotate(14 19.2 11.5)" fill="#FAF8F4"/>
+      <path d="M6.8 9.2C6.8 5.9 9.1 4 12 4s5.2 1.9 5.2 5.2v4.6c0 3.3-2.3 5.8-5.2 5.8s-5.2-2.5-5.2-5.8V9.2z" fill="#FAF8F4"/>
+      <circle cx="9.6" cy="10.4" r="1.2" fill="${accentColor}"/>
+      <circle cx="14.4" cy="10.4" r="1.2" fill="${accentColor}"/>
+      <path d="M10.4 13.4c0-.6.7-.9 1.6-.9s1.6.3 1.6.9c0 .7-.8 1.5-1.6 1.5s-1.6-.8-1.6-1.5z" fill="${accentColor}"/>
+      <path d="M12 14.9v1.1M10.1 16.2c.6.8 1.3.9 1.9.3.6.6 1.3.5 1.9-.3" stroke="${accentColor}" stroke-width="1.2" stroke-linecap="round"/>
+    </svg>`;
+  }
+  if (species === 'gato') {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M5.2 12.6L4.2 5.2c-.1-.7.6-1.2 1.2-.8l4.1 2.7c.8-.2 1.6-.3 2.5-.3s1.7.1 2.5.3l4.1-2.7c.6-.4 1.3.1 1.2.8l-1 7.4c0 3.9-2.9 6.8-6.8 6.8s-6.8-2.9-6.8-6.8z" fill="#FAF8F4"/>
+      <circle cx="9.4" cy="12" r="1.2" fill="${accentColor}"/>
+      <circle cx="14.6" cy="12" r="1.2" fill="${accentColor}"/>
+      <path d="M11 14.1h2l-1 1.2z" fill="${accentColor}"/>
+      <path d="M6.4 14.2H2.8M6.6 15.8l-3.2 1M17.6 14.2h3.6M17.4 15.8l3.2 1" stroke="#FAF8F4" stroke-width="1.35" stroke-linecap="round"/>
+    </svg>`;
+  }
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <circle cx="7" cy="9.5" r="2" fill="#FAF8F4"/>
+    <circle cx="10.4" cy="6.6" r="2" fill="#FAF8F4"/>
+    <circle cx="13.6" cy="6.6" r="2" fill="#FAF8F4"/>
+    <circle cx="17" cy="9.5" r="2" fill="#FAF8F4"/>
+    <path d="M12 11.2c-2.6 0-4.8 2.2-4.8 4.4 0 1.6 1.2 2.6 2.8 2.6.8 0 1.4-.3 2-.3s1.2.3 2 .3c1.6 0 2.8-1 2.8-2.6 0-2.2-2.2-4.4-4.8-4.4z" fill="#FAF8F4"/>
+  </svg>`;
+}
+
 function createPinIcon(
   kind: 'home' | 'sighting',
   label?: string,
   selected = false,
-  pulsing = false
+  pulsing = false,
+  species?: PetSpecies
 ): L.DivIcon {
   const isHome = kind === 'home';
   const bg = isHome ? '#173F35' : selected ? '#9A3412' : '#B45309';
@@ -47,9 +80,17 @@ function createPinIcon(
     : selected
     ? 'box-shadow: 0 0 0 5px rgba(180,83,9,0.28); transform: scale(1.12);'
     : 'box-shadow: 0 4px 12px rgba(23,63,53,0.28);';
+  const coreSize = !isHome && species ? 38 : 34;
   const inner = isHome
     ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="#FAF8F4"><path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3l9-8z"/></svg>'
+    : species
+    ? getSpeciesSvg(species, bg, 22)
     : `<span style="color:#FAF8F4;font-weight:700;font-size:12px;font-family:'IBM Plex Mono',monospace;">${escapeHtml(label || '•')}</span>`;
+
+  const indexBadge =
+    !isHome && species && label
+      ? `<span style="position:absolute;top:-4px;right:-4px;z-index:3;min-width:17px;height:17px;padding:0 4px;border-radius:9999px;background:#173F35;color:#FAF8F4;border:1.5px solid #FAF8F4;font-size:9px;font-weight:700;font-family:'IBM Plex Mono',monospace;display:flex;align-items:center;justify-content:center;line-height:1;">${escapeHtml(label)}</span>`
+      : '';
 
   const pulseRings = pulsing
     ? '<span class="huellitas-gps-ring"></span><span class="huellitas-gps-ring huellitas-gps-ring-delayed"></span>'
@@ -58,20 +99,38 @@ function createPinIcon(
 
   return L.divIcon({
     className: 'huellitas-pin',
-    html: `<div class="huellitas-gps-pulse-wrap" style="width:42px;height:42px;">${pulseRings}<div class="${coreClass}" style="position:relative;z-index:2;width:34px;height:34px;border-radius:9999px;background:${bg};border:2.5px solid #FAF8F4;display:flex;align-items:center;justify-content:center;transition:transform 0.2s ease;${ring}">${inner}</div></div>`,
-    iconSize: [42, 42],
-    iconAnchor: [21, 21],
-    popupAnchor: [0, -22],
+    html: `<div class="huellitas-gps-pulse-wrap" style="width:46px;height:46px;">${pulseRings}<div class="${coreClass}" style="position:relative;z-index:2;width:${coreSize}px;height:${coreSize}px;border-radius:9999px;background:${bg};border:2.5px solid #FAF8F4;display:flex;align-items:center;justify-content:center;transition:transform 0.2s ease;${ring}">${inner}</div>${indexBadge}</div>`,
+    iconSize: [46, 46],
+    iconAnchor: [23, 23],
+    popupAnchor: [0, -24],
   });
 }
 
-function createPublicBeaconIcon(): L.DivIcon {
+function createPublicBeaconIcon(species?: PetSpecies, pulsing = true): L.DivIcon {
+  if (!species) {
+    return L.divIcon({
+      className: 'huellitas-pin',
+      html: `<div class="huellitas-gps-pulse-wrap" style="width:36px;height:36px;"><span class="huellitas-gps-ring-green"></span><span class="huellitas-gps-ring-green huellitas-gps-ring-delayed"></span><div class="huellitas-gps-core-blink-green" style="position:relative;z-index:2;width:16px;height:16px;border-radius:9999px;background:#173F35;border:2.5px solid #FAF8F4;"></div></div>`,
+      iconSize: [36, 36],
+      iconAnchor: [18, 18],
+      popupAnchor: [0, -16],
+    });
+  }
+
+  const size = pulsing ? 38 : 32;
+  const wrapSize = pulsing ? 46 : 36;
+  const pulseRings = pulsing
+    ? '<span class="huellitas-gps-ring-green"></span><span class="huellitas-gps-ring-green huellitas-gps-ring-delayed"></span>'
+    : '';
+  const coreClass = pulsing ? 'huellitas-gps-core-blink-green' : '';
+  const iconSvg = getSpeciesSvg(species, '#173F35', pulsing ? 22 : 18);
+
   return L.divIcon({
     className: 'huellitas-pin',
-    html: `<div class="huellitas-gps-pulse-wrap" style="width:36px;height:36px;"><span class="huellitas-gps-ring-green"></span><span class="huellitas-gps-ring-green huellitas-gps-ring-delayed"></span><div class="huellitas-gps-core-blink-green" style="position:relative;z-index:2;width:16px;height:16px;border-radius:9999px;background:#173F35;border:2.5px solid #FAF8F4;"></div></div>`,
-    iconSize: [36, 36],
-    iconAnchor: [18, 18],
-    popupAnchor: [0, -16],
+    html: `<div class="huellitas-gps-pulse-wrap" style="width:${wrapSize}px;height:${wrapSize}px;">${pulseRings}<div class="${coreClass}" style="position:relative;z-index:2;width:${size}px;height:${size}px;border-radius:9999px;background:#173F35;border:2.5px solid #FAF8F4;box-shadow:0 4px 12px rgba(23,63,53,0.3);display:flex;align-items:center;justify-content:center;">${iconSvg}</div></div>`,
+    iconSize: [wrapSize, wrapSize],
+    iconAnchor: [wrapSize / 2, wrapSize / 2],
+    popupAnchor: [0, -(wrapSize / 2)],
   });
 }
 
@@ -226,12 +285,13 @@ export function HuellitasMap({
           fillOpacity: m.pulsing ? 0.28 : 0.22,
           dashArray: m.pulsing ? undefined : '5 5',
         });
+        const speciesText = m.species ? `${SPECIES_LABELS[m.species]} · ` : '';
         const popupHtml = `
           <div style="font-family:'Plus Jakarta Sans',sans-serif;min-width:160px;">
             <strong style="color:#173F35;font-size:13px;">${escapeHtml(m.label)}</strong>
             ${m.sublabel ? `<div style="color:#55665E;font-size:11px;margin-top:3px;">${escapeHtml(m.sublabel)}</div>` : ''}
             <div style="color:#5E8B76;font-size:10px;margin-top:5px;">
-              ${m.pulsing ? 'GPS conectado · Zona aproximada protegida' : 'Zona aproximada protegida'}
+              ${escapeHtml(speciesText)}${m.pulsing ? 'GPS conectado · Zona aproximada protegida' : 'Zona aproximada protegida'}
             </div>
           </div>
         `;
@@ -239,8 +299,11 @@ export function HuellitasMap({
         circle.on('click', () => onSelectMarker?.(m.id));
         circle.addTo(layer);
 
-        if (m.pulsing) {
-          const beacon = L.marker(latlng, { icon: createPublicBeaconIcon() });
+        if (m.pulsing || m.species) {
+          const beacon = L.marker(latlng, {
+            icon: createPublicBeaconIcon(m.species, Boolean(m.pulsing)),
+            zIndexOffset: m.pulsing ? 900 : 200,
+          });
           beacon.bindPopup(popupHtml);
           beacon.on('click', () => onSelectMarker?.(m.id));
           beacon.addTo(layer);
@@ -279,7 +342,8 @@ export function HuellitasMap({
             m.kind === 'home' ? 'home' : 'sighting',
             m.indexNumber ? String(m.indexNumber) : undefined,
             isSelected,
-            Boolean(m.pulsing)
+            Boolean(m.pulsing),
+            m.kind === 'sighting' ? m.species : undefined
           ),
           zIndexOffset: m.pulsing ? 1000 : isSelected ? 500 : 0,
         });
@@ -287,10 +351,12 @@ export function HuellitasMap({
           m.accuracyMeters && m.accuracyMeters > 0
             ? ` · ±${Math.round(m.accuracyMeters)}m`
             : '';
+        const speciesTag =
+          m.kind === 'sighting' && m.species ? `${SPECIES_LABELS[m.species]} · ` : '';
         const popupHtml = `
           <div style="font-family:'Plus Jakarta Sans',sans-serif;min-width:180px;">
             <strong style="color:#173F35;font-size:13px;">${escapeHtml(m.label)}</strong>
-            ${m.pulsing ? `<div style="color:#B45309;font-size:10px;font-weight:600;margin-top:2px;">GPS conectado en el mapa${escapeHtml(precisionText)}</div>` : ''}
+            ${m.pulsing ? `<div style="color:#B45309;font-size:10px;font-weight:600;margin-top:2px;">${escapeHtml(speciesTag)}GPS conectado en el mapa${escapeHtml(precisionText)}</div>` : ''}
             ${m.sublabel ? `<div style="color:#55665E;font-size:11px;margin-top:3px;">${escapeHtml(m.sublabel)}</div>` : ''}
             <div style="color:#55665E;font-size:10px;font-family:'IBM Plex Mono',monospace;margin-top:5px;">
               ${m.lat.toFixed(6)}, ${m.lng.toFixed(6)}${!m.pulsing ? escapeHtml(precisionText) : ''}
@@ -424,7 +490,15 @@ export function HuellitasMap({
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FBBF24] opacity-85" />
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#F59E0B]" />
               </span>
-              <span className="truncate">GPS conectado · Acercar</span>
+              <span className="truncate">
+                {focusTarget.species === 'perro'
+                  ? 'Perro localizado · Acercar'
+                  : focusTarget.species === 'gato'
+                  ? 'Gato localizado · Acercar'
+                  : focusTarget.species === 'otro'
+                  ? 'Mascota localizada · Acercar'
+                  : 'GPS conectado · Acercar'}
+              </span>
             </button>
           ) : (
             <span className="px-2.5 py-1 rounded-lg bg-white/90 backdrop-blur-xs border border-[#E2DACB] font-mono text-[10px] text-[#55665E] tabular-nums">

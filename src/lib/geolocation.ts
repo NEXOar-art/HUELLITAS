@@ -1,37 +1,52 @@
 // Multi-sample high-precision GPS positioning utility.
-// Captures multiple distinct GNSS/network readings via watchPosition,
-// rejects multipath outliers using a spatial median filter, and computes
-// a recency + inverse-variance weighted centroid closer to the real location.
+// Combines a 2D local-ENU Kalman filter, Mahalanobis innovation outlier gating,
+// spatial median filtering, and a strict maximum accuracy margin (default ±60 m)
+// so coarse IP/cell-tower readings (e.g. ±2000 m) are never saved as exact sightings.
+
+/** Maximum allowed uncertainty radius (meters) for an accepted automatic GPS sighting. */
+export const MAX_GPS_ACCURACY_METERS = 60;
 
 export interface HighAccuracyFix {
   lat: number;
   lng: number;
   accuracy: number;
-  /** Total distinct valid readings collected */
+  /** Total distinct valid readings collected inside the accepted margin */
   samplesCount: number;
-  /** Number of readings kept after outlier filtering */
+  /** Number of readings kept after Kalman / outlier filtering */
   usedSamplesCount: number;
   /** Target number of readings requested */
   targetSamples: number;
   /** Sharpest single reading accuracy (meters) */
   bestSingleAccuracy: number;
+  /** True when the reading meets the target maximum margin (e.g. <= 60 m) */
+  meetsThreshold: boolean;
+  /** True when the user explicitly confirmed the spot via map click or street address search */
+  manualConfirmed?: boolean;
   timestamp: number;
 }
 
 export type HighAccuracyResult =
   | { ok: true; fix: HighAccuracyFix }
-  | { ok: false; reason: 'unavailable' | 'denied' | 'timeout' };
+  | {
+      ok: false;
+      reason: 'unavailable' | 'denied' | 'timeout' | 'low_accuracy';
+      /** Best coarse fix observed (ONLY for centering an interactive confirmation map) */
+      bestCoarseFix?: HighAccuracyFix;
+      maxAllowedAccuracyMeters?: number;
+    };
 
 export interface HighAccuracyOptions {
   /** Desired accuracy threshold (meters) before considering early completion. Default: 12m */
   targetAccuracyMeters?: number;
-  /** Minimum distinct samples required before finishing early. Default: 3 */
+  /** Strict maximum allowed accuracy (meters) to accept an automatic fix. Default: 60m */
+  maxAllowedAccuracyMeters?: number;
+  /** Minimum distinct precise samples required before finishing early. Default: 3 */
   minSamples?: number;
-  /** Target number of samples to fuse for a rock-solid centroid. Default: 5 */
+  /** Target number of samples to fuse for a rock-solid estimate. Default: 5 */
   targetSamples?: number;
-  /** Maximum refinement window before returning the best fused fix (ms). Default: 14000ms */
+  /** Maximum refinement window waiting for a satellite lock (ms). Default: 25000ms */
   maxWaitMs?: number;
-  /** Called on every accepted sample with the latest fused estimate */
+  /** Called on every accepted sample with the latest fused estimate (may show coarse progress while waiting) */
   onProgress?: (fix: HighAccuracyFix) => void;
   /** Optional AbortSignal to stop watching on unmount */
   signal?: AbortSignal;
@@ -45,9 +60,14 @@ interface RawSample {
 }
 
 const EARTH_RADIUS_METERS = 6371000;
+const METERS_PER_DEG_LAT = 111320;
 
 function toRadians(deg: number): number {
   return (deg * Math.PI) / 180;
+}
+
+function metersPerDegLng(refLat: number): number {
+  return Math.max(1, METERS_PER_DEG_LAT * Math.cos(toRadians(refLat)));
 }
 
 export function haversineMeters(
@@ -72,8 +92,8 @@ export function getAccuracyLabel(meters: number): string {
   if (!Number.isFinite(meters) || meters <= 0) return 'GPS';
   if (meters <= 12) return 'Alta precisión';
   if (meters <= 30) return 'Buena precisión';
-  if (meters <= 100) return 'Precisión media';
-  return 'Señal aproximada';
+  if (meters <= MAX_GPS_ACCURACY_METERS) return 'Precisión válida (≤60 m)';
+  return 'Señal imprecisa (>60 m)';
 }
 
 function isValidCoordinate(lat: number, lng: number, accuracy: number): boolean {
@@ -99,9 +119,15 @@ function median(values: number[]): number {
     : sorted[mid];
 }
 
+/**
+ * Projects lat/lng samples onto a local East-North tangent plane (meters),
+ * runs a 2D Kalman filter with Mahalanobis innovation gating to eliminate
+ * multipath jumps, and returns the posterior fused position and honest radius.
+ */
 function combineRefinedFixes(
   samples: RawSample[],
-  targetSamples: number
+  targetSamples: number,
+  maxAllowedAccuracyMeters: number
 ): HighAccuracyFix {
   const sortedByAcc = [...samples].sort((a, b) => a.accuracy - b.accuracy);
   const best = sortedByAcc[0];
@@ -116,26 +142,27 @@ function combineRefinedFixes(
       usedSamplesCount: 1,
       targetSamples,
       bestSingleAccuracy,
+      meetsThreshold: bestSingleAccuracy <= maxAllowedAccuracyMeters,
       timestamp: best.timestamp,
     };
   }
 
-  // Stage 1: Discard coarse Wi-Fi / cell jumps once tighter GNSS readings exist
-  const hasDecentFix = best.accuracy <= 60;
-  const accuracyCeiling = hasDecentFix
-    ? Math.max(best.accuracy * 2.5, 45)
+  // Stage 1: Discard readings dramatically coarser than the sharpest fix
+  const hasSharpFix = best.accuracy <= maxAllowedAccuracyMeters;
+  const accuracyCeiling = hasSharpFix
+    ? Math.min(maxAllowedAccuracyMeters, Math.max(best.accuracy * 2.5, 35))
     : Math.max(best.accuracy * 2.0, 250);
   const qualitySet = sortedByAcc.filter((s) => s.accuracy <= accuracyCeiling);
   const candidates = qualitySet.length > 0 ? qualitySet : [best];
 
-  // Stage 2: Spatial median outlier rejection (removes multipath reflections)
+  // Stage 2: Spatial median outlier rejection
   let cluster = candidates;
   if (candidates.length >= 3) {
     const medLat = median(candidates.map((s) => s.lat));
     const medLng = median(candidates.map((s) => s.lng));
     const dists = candidates.map((s) => haversineMeters(medLat, medLng, s.lat, s.lng));
     const medDist = median(dists);
-    const distanceCeiling = Math.max(medDist * 2.5, best.accuracy * 2.2, 25);
+    const distanceCeiling = Math.max(medDist * 2.5, best.accuracy * 2.2, 20);
 
     const filtered = candidates.filter((_, idx) => dists[idx] <= distanceCeiling);
     if (filtered.length >= 2) {
@@ -148,87 +175,118 @@ function combineRefinedFixes(
       candidates[1].lat,
       candidates[1].lng
     );
-    // If the two fixes disagree wildly, trust the tighter one instead of averaging midpoint
-    if (pairDist > Math.max(candidates[0].accuracy * 3, 60)) {
+    if (pairDist > Math.max(candidates[0].accuracy * 3, 50)) {
       cluster = [candidates[0]];
     }
   }
 
   if (cluster.length === 1) {
     const only = cluster[0];
+    const onlyAcc = Math.max(1, Math.round(only.accuracy));
     return {
       lat: Number(only.lat.toFixed(6)),
       lng: Number(only.lng.toFixed(6)),
-      accuracy: Math.max(1, Math.round(only.accuracy)),
+      accuracy: onlyAcc,
       samplesCount: samples.length,
       usedSamplesCount: 1,
       targetSamples,
       bestSingleAccuracy,
+      meetsThreshold: onlyAcc <= maxAllowedAccuracyMeters,
       timestamp: only.timestamp,
     };
   }
 
-  // Stage 3: Inverse-variance + mild recency weighted centroid
-  const newestTs = Math.max(...cluster.map((s) => s.timestamp));
-  const oldestTs = Math.min(...cluster.map((s) => s.timestamp));
-  const span = Math.max(1, newestTs - oldestTs);
+  // Stage 3: Chronological 2D Kalman filter in local ENU meters
+  const refLat = best.lat;
+  const refLng = best.lng;
+  const scaleLng = metersPerDegLng(refLat);
 
-  let totalWeight = 0;
-  let weightedLat = 0;
-  let weightedLng = 0;
-  let inverseVarSum = 0;
+  const toXY = (s: RawSample) => ({
+    x: (s.lng - refLng) * scaleLng,
+    y: (s.lat - refLat) * METERS_PER_DEG_LAT,
+  });
 
-  for (const s of cluster) {
-    const sigma = Math.max(2, s.accuracy);
-    const baseWeight = 1 / (sigma * sigma);
-    const recencyRatio = (s.timestamp - oldestTs) / span; // 0 (oldest) -> 1 (newest)
-    const recencyBoost = 0.85 + 0.3 * recencyRatio;
-    const w = baseWeight * recencyBoost;
+  const chronological = [...cluster].sort((a, b) => a.timestamp - b.timestamp);
+  const first = chronological[0];
+  const firstXY = toXY(first);
+  let stateX = firstXY.x;
+  let stateY = firstXY.y;
+  let variance = Math.max(4, first.accuracy * first.accuracy);
+  let lastTs = first.timestamp;
+  let usedCount = 1;
 
-    totalWeight += w;
-    inverseVarSum += baseWeight;
-    weightedLat += s.lat * w;
-    weightedLng += s.lng * w;
+  // Low process noise assuming the finder is standing still or walking slowly (~0.7 m/s)
+  const processNoisePerSec = 0.5;
+  const mahalanobisGateSq = 12.25; // 3.5 sigma squared
+
+  for (let i = 1; i < chronological.length; i++) {
+    const s = chronological[i];
+    const dtSec = Math.max(0.1, Math.min(30, (s.timestamp - lastTs) / 1000));
+    lastTs = s.timestamp;
+
+    // Predict step
+    const predVar = variance + processNoisePerSec * dtSec;
+    const measVar = Math.max(4, s.accuracy * s.accuracy);
+    const { x, y } = toXY(s);
+
+    // Innovation & Mahalanobis gating to reject multipath jumps
+    const dx = x - stateX;
+    const dy = y - stateY;
+    const innovationVar = predVar + measVar;
+    const mahaSq = (dx * dx + dy * dy) / innovationVar;
+    if (mahaSq > mahalanobisGateSq && s.accuracy > best.accuracy * 1.4) {
+      variance = predVar;
+      continue;
+    }
+
+    // Update step (scalar isotropic gain)
+    const gain = predVar / innovationVar;
+    stateX += gain * dx;
+    stateY += gain * dy;
+    variance = (1 - gain) * predVar;
+    usedCount += 1;
   }
 
-  const fusedLat = weightedLat / totalWeight;
-  const fusedLng = weightedLng / totalWeight;
-  const theoreticalAccuracy = Math.sqrt(1 / inverseVarSum);
+  const fusedLat = refLat + stateY / METERS_PER_DEG_LAT;
+  const fusedLng = refLng + stateX / scaleLng;
+  const kalmanSigma = Math.sqrt(Math.max(1, variance));
 
-  // Include empirical cluster spread so reported accuracy stays honest
+  // Keep reported accuracy honest by factoring empirical spread of the kept samples
   const maxSpread = Math.max(
     ...cluster.map((s) => haversineMeters(fusedLat, fusedLng, s.lat, s.lng))
   );
-  const spreadAdjusted = Math.max(theoreticalAccuracy, maxSpread * 0.55);
+  const honestAccuracy = Math.max(
+    1,
+    Math.round(Math.max(kalmanSigma, maxSpread * 0.55, best.accuracy * 0.55))
+  );
 
   return {
     lat: Number(fusedLat.toFixed(6)),
     lng: Number(fusedLng.toFixed(6)),
-    accuracy: Math.max(
-      1,
-      Math.round(Math.max(spreadAdjusted, best.accuracy * 0.6))
-    ),
+    accuracy: honestAccuracy,
     samplesCount: samples.length,
-    usedSamplesCount: cluster.length,
+    usedSamplesCount: usedCount,
     targetSamples,
     bestSingleAccuracy,
+    meetsThreshold: honestAccuracy <= maxAllowedAccuracyMeters,
     timestamp: Date.now(),
   };
 }
 
 /**
  * Progressively captures multiple distinct GPS readings via watchPosition
- * (enableHighAccuracy: true, maximumAge: 0) and resolves with the outlier-filtered,
- * weighted centroid closest to the real position.
+ * (enableHighAccuracy: true, maximumAge: 0), filters them with a 2D ENU
+ * Kalman filter, and rejects fixes coarser than maxAllowedAccuracyMeters (default 60 m).
  */
 export function captureHighAccuracyPosition(
   options: HighAccuracyOptions = {}
 ): Promise<HighAccuracyResult> {
   const {
     targetAccuracyMeters = 12,
+    maxAllowedAccuracyMeters = MAX_GPS_ACCURACY_METERS,
     minSamples = 3,
     targetSamples = 5,
-    maxWaitMs = 14000,
+    maxWaitMs = 25000,
     onProgress,
     signal,
   } = options;
@@ -241,8 +299,9 @@ export function captureHighAccuracyPosition(
   }
 
   return new Promise((resolve) => {
-    const samples: RawSample[] = [];
-    let bestAccuracy = Infinity;
+    const preciseSamples: RawSample[] = [];
+    const coarseSamples: RawSample[] = [];
+    let bestPreciseAccuracy = Infinity;
     let settled = false;
     let watchId: number | null = null;
     let timerId: number | null = null;
@@ -269,22 +328,66 @@ export function captureHighAccuracyPosition(
     };
 
     const finalizeBest = () => {
-      if (samples.length > 0) {
-        finish({ ok: true, fix: combineRefinedFixes(samples, effectiveTargetSamples) });
-      } else {
-        finish({ ok: false, reason: 'timeout' });
+      if (preciseSamples.length > 0) {
+        const fused = combineRefinedFixes(
+          preciseSamples,
+          effectiveTargetSamples,
+          maxAllowedAccuracyMeters
+        );
+        if (fused.accuracy <= maxAllowedAccuracyMeters) {
+          finish({ ok: true, fix: fused });
+          return;
+        }
+        finish({
+          ok: false,
+          reason: 'low_accuracy',
+          bestCoarseFix: fused,
+          maxAllowedAccuracyMeters,
+        });
+        return;
       }
+
+      if (coarseSamples.length > 0) {
+        const coarseFused = combineRefinedFixes(
+          coarseSamples,
+          effectiveTargetSamples,
+          maxAllowedAccuracyMeters
+        );
+        finish({
+          ok: false,
+          reason: 'low_accuracy',
+          bestCoarseFix: coarseFused,
+          maxAllowedAccuracyMeters,
+        });
+        return;
+      }
+
+      finish({ ok: false, reason: 'timeout' });
     };
 
     const handleAbort = () => {
       cleanup();
       if (!settled) {
         settled = true;
-        resolve(
-          samples.length > 0
-            ? { ok: true, fix: combineRefinedFixes(samples, effectiveTargetSamples) }
-            : { ok: false, reason: 'timeout' }
-        );
+        if (preciseSamples.length > 0) {
+          const fused = combineRefinedFixes(
+            preciseSamples,
+            effectiveTargetSamples,
+            maxAllowedAccuracyMeters
+          );
+          if (fused.accuracy <= maxAllowedAccuracyMeters) {
+            resolve({ ok: true, fix: fused });
+            return;
+          }
+          resolve({
+            ok: false,
+            reason: 'low_accuracy',
+            bestCoarseFix: fused,
+            maxAllowedAccuracyMeters,
+          });
+          return;
+        }
+        resolve({ ok: false, reason: 'timeout' });
       }
     };
 
@@ -313,33 +416,56 @@ export function captureHighAccuracyPosition(
             timestamp: pos.timestamp || Date.now(),
           };
 
-          const prevSample = samples[samples.length - 1];
-          if (prevSample && isDuplicateSample(prevSample, nextSample)) {
-            return;
-          }
+          if (acc <= maxAllowedAccuracyMeters) {
+            const prevPrecise = preciseSamples[preciseSamples.length - 1];
+            if (prevPrecise && isDuplicateSample(prevPrecise, nextSample)) return;
 
-          samples.push(nextSample);
-          if (acc < bestAccuracy) {
-            bestAccuracy = acc;
-          }
+            preciseSamples.push(nextSample);
+            if (acc < bestPreciseAccuracy) {
+              bestPreciseAccuracy = acc;
+            }
 
-          const currentFused = combineRefinedFixes(samples, effectiveTargetSamples);
-          onProgress?.(currentFused);
+            const currentFused = combineRefinedFixes(
+              preciseSamples,
+              effectiveTargetSamples,
+              maxAllowedAccuracyMeters
+            );
+            onProgress?.(currentFused);
 
-          // Finish only after collecting multiple distinct positions for true accuracy:
-          // - targetSamples reached with solid accuracy (<= max(target*1.5, 20)m)
-          // - OR minSamples reached with ultra-sharp GNSS consensus (<= 8m)
-          const reachedFullConsensus =
-            samples.length >= effectiveTargetSamples &&
-            bestAccuracy <= Math.max(targetAccuracyMeters * 1.6, 20);
-          const reachedUltraLock =
-            samples.length >= effectiveMinSamples &&
-            currentFused.usedSamplesCount >= Math.min(effectiveMinSamples, 3) &&
-            currentFused.accuracy <= 8;
-          const reachedManySamples = samples.length >= effectiveTargetSamples + 2;
+            const reachedFullConsensus =
+              preciseSamples.length >= effectiveTargetSamples &&
+              bestPreciseAccuracy <= Math.max(targetAccuracyMeters * 1.6, 20);
+            const reachedUltraLock =
+              preciseSamples.length >= effectiveMinSamples &&
+              currentFused.usedSamplesCount >= Math.min(effectiveMinSamples, 3) &&
+              currentFused.accuracy <= 10;
+            const reachedAcceptableLock =
+              preciseSamples.length >= effectiveTargetSamples &&
+              currentFused.accuracy <= maxAllowedAccuracyMeters;
+            const reachedManySamples = preciseSamples.length >= effectiveTargetSamples + 2;
 
-          if (reachedFullConsensus || reachedUltraLock || reachedManySamples) {
-            finalizeBest();
+            if (
+              reachedFullConsensus ||
+              reachedUltraLock ||
+              reachedAcceptableLock ||
+              reachedManySamples
+            ) {
+              finalizeBest();
+            }
+          } else {
+            // Coarse fix (> maxAllowedAccuracyMeters): keep separately only as a map center hint
+            const prevCoarse = coarseSamples[coarseSamples.length - 1];
+            if (prevCoarse && isDuplicateSample(prevCoarse, nextSample)) return;
+            coarseSamples.push(nextSample);
+
+            if (preciseSamples.length === 0) {
+              const coarseFused = combineRefinedFixes(
+                coarseSamples,
+                effectiveTargetSamples,
+                maxAllowedAccuracyMeters
+              );
+              onProgress?.(coarseFused);
+            }
           }
         },
         (err) => {
@@ -347,16 +473,16 @@ export function captureHighAccuracyPosition(
             finish({ ok: false, reason: 'denied' });
             return;
           }
-          if (samples.length > 0) {
+          if (preciseSamples.length > 0) {
             finalizeBest();
           } else if (err.code === err.TIMEOUT) {
-            finish({ ok: false, reason: 'timeout' });
+            finalizeBest();
           }
         },
         {
           enableHighAccuracy: true,
           maximumAge: 0,
-          timeout: Math.max(12000, maxWaitMs + 4000),
+          timeout: Math.max(15000, maxWaitMs + 5000),
         }
       );
     } catch {

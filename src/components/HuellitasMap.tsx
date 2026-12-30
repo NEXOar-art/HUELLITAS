@@ -11,6 +11,9 @@ export interface MapMarkerItem {
   sublabel?: string;
   kind: 'home' | 'sighting' | 'approx';
   species?: PetSpecies;
+  petName?: string;
+  /** Resolved street + house number + neighborhood (private/picker popups) */
+  address?: string;
   indexNumber?: number;
   accuracyMeters?: number;
   /** Shows a live blinking radar beacon when the finder GPS is connected */
@@ -174,7 +177,9 @@ export function HuellitasMap({
       zoom,
       minZoom: 3,
       maxZoom: 19,
-      scrollWheelZoom: false,
+      scrollWheelZoom: true,
+      wheelDebounceTime: 60,
+      wheelPxPerZoomLevel: 80,
       zoomControl: false,
     });
 
@@ -353,10 +358,14 @@ export function HuellitasMap({
             : '';
         const speciesTag =
           m.kind === 'sighting' && m.species ? `${SPECIES_LABELS[m.species]} · ` : '';
+        const addressHtml = m.address
+          ? `<div style="color:#1E2B26;font-size:11px;font-weight:500;margin-top:4px;line-height:1.35;">${escapeHtml(m.address)}</div>`
+          : '';
         const popupHtml = `
-          <div style="font-family:'Plus Jakarta Sans',sans-serif;min-width:180px;">
+          <div style="font-family:'Plus Jakarta Sans',sans-serif;min-width:190px;">
             <strong style="color:#173F35;font-size:13px;">${escapeHtml(m.label)}</strong>
             ${m.pulsing ? `<div style="color:#B45309;font-size:10px;font-weight:600;margin-top:2px;">${escapeHtml(speciesTag)}GPS conectado en el mapa${escapeHtml(precisionText)}</div>` : ''}
+            ${addressHtml}
             ${m.sublabel ? `<div style="color:#55665E;font-size:11px;margin-top:3px;">${escapeHtml(m.sublabel)}</div>` : ''}
             <div style="color:#55665E;font-size:10px;font-family:'IBM Plex Mono',monospace;margin-top:5px;">
               ${m.lat.toFixed(6)}, ${m.lng.toFixed(6)}${!m.pulsing ? escapeHtml(precisionText) : ''}
@@ -491,13 +500,20 @@ export function HuellitasMap({
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#F59E0B]" />
               </span>
               <span className="truncate">
-                {focusTarget.species === 'perro'
-                  ? 'Perro localizado · Acercar'
-                  : focusTarget.species === 'gato'
-                  ? 'Gato localizado · Acercar'
-                  : focusTarget.species === 'otro'
-                  ? 'Mascota localizada · Acercar'
-                  : 'GPS conectado · Acercar'}
+                {(() => {
+                  const statusLabel =
+                    focusTarget.species === 'perro'
+                      ? 'Perro localizado'
+                      : focusTarget.species === 'gato'
+                      ? 'Gato localizado'
+                      : focusTarget.species === 'otro'
+                      ? 'Mascota localizada'
+                      : 'GPS conectado';
+                  const namePrefix = focusTarget.petName?.trim()
+                    ? `${focusTarget.petName.trim()} · `
+                    : '';
+                  return `${namePrefix}${statusLabel} · Acercar`;
+                })()}
               </span>
             </button>
           ) : (

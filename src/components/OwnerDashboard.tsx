@@ -43,6 +43,12 @@ import {
   resendVerificationEmail,
 } from '../lib/firebase';
 import { getAccuracyLabel } from '../lib/geolocation';
+import {
+  getCachedAddress,
+  isPlaceholderZoneLabel,
+  ResolvedAddress,
+  reverseGeocodeAddress,
+} from '../lib/geocoding';
 import { cachePetPhoto } from '../lib/storage';
 import {
   clampString,
@@ -118,6 +124,7 @@ export function OwnerDashboard({
   const [celebrating, setCelebrating] = useState(false);
   const [sendingVerification, setSendingVerification] = useState(false);
   const [checkingVerification, setCheckingVerification] = useState(false);
+  const [resolvedAddresses, setResolvedAddresses] = useState<Record<string, ResolvedAddress>>({});
 
   const usedPetCodes = useMemo(
     () => new Set(pets.map((p) => p.petCode.toUpperCase())),
@@ -797,6 +804,60 @@ export function OwnerDashboard({
       : byPet.filter((s) => s.active === false);
   }, [sightings, selectedPetFilter, sightingFilter]);
 
+  // Lazily reverse-geocode sighting coordinates into street + house number (cached)
+  useEffect(() => {
+    let cancelled = false;
+    const missing: PrivateSighting[] = [];
+    const hydrated: Record<string, ResolvedAddress> = {};
+
+    filteredSightings.forEach((s) => {
+      if (resolvedAddresses[s.id]) return;
+      const cached = getCachedAddress(s.exactLat, s.exactLng);
+      if (cached) {
+        hydrated[s.id] = cached;
+      } else {
+        missing.push(s);
+      }
+    });
+
+    if (Object.keys(hydrated).length > 0) {
+      setResolvedAddresses((prev) => ({ ...prev, ...hydrated }));
+    }
+
+    if (missing.length === 0) return;
+
+    const controller = new AbortController();
+    (async () => {
+      for (const s of missing) {
+        if (cancelled || controller.signal.aborted) break;
+        const addr = await reverseGeocodeAddress(s.exactLat, s.exactLng, controller.signal);
+        if (cancelled || controller.signal.aborted) break;
+        setResolvedAddresses((prev) => (prev[s.id] ? prev : { ...prev, [s.id]: addr }));
+        if (missing.length > 1) {
+          await new Promise((r) => window.setTimeout(r, 900));
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filteredSightings]);
+
+  const getSightingAddress = (s: PrivateSighting): string => {
+    const resolved = resolvedAddresses[s.id];
+    if (resolved?.fullAddress) return resolved.fullAddress;
+    if (!isPlaceholderZoneLabel(s.zoneLabel)) {
+      const ownerPet = pets.find((p) => p.petCode === s.petCode);
+      if (!ownerPet || s.zoneLabel !== ownerPet.approxAreaName) {
+        return s.zoneLabel;
+      }
+    }
+    return '';
+  };
+
   const privateMapMarkers: MapMarkerItem[] = useMemo(() => {
     const items: MapMarkerItem[] = [];
     // Add home markers for filtered pets
@@ -815,7 +876,9 @@ export function OwnerDashboard({
           lat,
           lng,
           label: `Hogar de ${p.name}`,
-          sublabel: priv?.exactHomeAddress || 'Ubicación exacta privada',
+          petName: p.name,
+          address: priv?.exactHomeAddress || undefined,
+          sublabel: priv?.exactHomeAddress ? 'Ubicación exacta privada' : 'Ubicación aproximada del hogar',
           kind: 'home',
         });
       }
@@ -826,11 +889,20 @@ export function OwnerDashboard({
       const petSpeciesByCode = new Map(pets.map((p) => [p.petCode, p.species]));
       const ordered = [...filteredSightings].reverse();
       ordered.forEach((s, idx) => {
+        const resolved = resolvedAddresses[s.id];
+        const displayAddress =
+          resolved?.fullAddress ||
+          (!isPlaceholderZoneLabel(s.zoneLabel) &&
+          s.zoneLabel !== pets.find((p) => p.petCode === s.petCode)?.approxAreaName
+            ? s.zoneLabel
+            : undefined);
         items.push({
           id: s.id,
           lat: s.exactLat,
           lng: s.exactLng,
           label: `${s.petName} · Avistamiento #${idx + 1}`,
+          petName: s.petName,
+          address: displayAddress,
           sublabel: `${formatFullDate(s.createdAt)} · ${s.finderMessage || 'Sin nota'}`,
           kind: 'sighting',
           species: petSpeciesByCode.get(s.petCode),
@@ -842,7 +914,7 @@ export function OwnerDashboard({
     }
 
     return items;
-  }, [pets, petPrivates, filteredSightings, selectedPetFilter, sightingFilter]);
+  }, [pets, petPrivates, filteredSightings, selectedPetFilter, sightingFilter, resolvedAddresses]);
 
   // Signed-out gate for Soy Dueño
   if (!authReady) {
@@ -1409,6 +1481,12 @@ export function OwnerDashboard({
                         <p className="text-xs text-[#1E2B26] leading-relaxed mb-2">
                           {s.finderMessage || 'Avistamiento automático mediante GPS.'}
                         </p>
+                        {getSightingAddress(s) && (
+                          <p className="flex items-start gap-1.5 text-[11px] font-medium text-[#173F35] mb-1.5">
+                            <MapPin className="w-3.5 h-3.5 text-[#B45309] shrink-0 mt-0.5" />
+                            <span>{getSightingAddress(s)}</span>
+                          </p>
+                        )}
                         <p className="font-mono text-[10px] text-[#55665E] tabular-nums mb-2">
                           {s.exactLat.toFixed(6)}, {s.exactLng.toFixed(6)} · ±{Math.round(s.accuracyMeters)}m ({getAccuracyLabel(s.accuracyMeters)}) · {s.source.toUpperCase()}
                         </p>

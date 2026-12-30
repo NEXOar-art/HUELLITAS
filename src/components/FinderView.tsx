@@ -16,7 +16,14 @@ import {
   captureHighAccuracyPosition,
   getAccuracyLabel,
   HighAccuracyFix,
+  MAX_GPS_ACCURACY_METERS,
 } from '../lib/geolocation';
+import {
+  forwardGeocodeAddress,
+  GeocodedPlace,
+  ResolvedAddress,
+  reverseGeocodeAddress,
+} from '../lib/geocoding';
 import { isWebNfcSupported, startNfcScan } from '../lib/nfc';
 import {
   DEMO_PET_CODE,
@@ -53,9 +60,19 @@ export function FinderView({
   const gpsAbortRef = useRef<AbortController | null>(null);
   const codeInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [gpsStatus, setGpsStatus] = useState<'idle' | 'locating' | 'ready' | 'error'>('idle');
+  const [gpsStatus, setGpsStatus] = useState<
+    'idle' | 'locating' | 'ready' | 'low_accuracy' | 'error'
+  >('idle');
   const [phoneFix, setPhoneFix] = useState<HighAccuracyFix | null>(null);
+  const [coarseHint, setCoarseHint] = useState<HighAccuracyFix | null>(null);
+  const [liveProgress, setLiveProgress] = useState<HighAccuracyFix | null>(null);
+  const [resolvedAddress, setResolvedAddress] = useState<ResolvedAddress | null>(null);
+  const [resolvingAddress, setResolvingAddress] = useState(false);
   const [showPinMap, setShowPinMap] = useState(false);
+  const [addressQuery, setAddressQuery] = useState('');
+  const [searchingAddress, setSearchingAddress] = useState(false);
+  const [addressResults, setAddressResults] = useState<GeocodedPlace[]>([]);
+  const geocodeAbortRef = useRef<AbortController | null>(null);
 
   const [lostPets, setLostPets] = useState<Pet[]>([]);
   const [loadingLost, setLoadingLost] = useState(true);
@@ -102,8 +119,21 @@ export function FinderView({
       cancelled = true;
       scanAbortRef.current?.abort();
       gpsAbortRef.current?.abort();
+      geocodeAbortRef.current?.abort();
     };
   }, []);
+
+  const lookupAddress = async (lat: number, lng: number) => {
+    geocodeAbortRef.current?.abort();
+    const controller = new AbortController();
+    geocodeAbortRef.current = controller;
+    setResolvingAddress(true);
+    const addr = await reverseGeocodeAddress(lat, lng, controller.signal);
+    if (!controller.signal.aborted) {
+      setResolvedAddress(addr);
+      setResolvingAddress(false);
+    }
+  };
 
   const handleCapturePhoneGps = async () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
@@ -117,16 +147,20 @@ export function FinderView({
     gpsAbortRef.current = controller;
 
     setGpsStatus('locating');
-    let latestFix: HighAccuracyFix | null = null;
+    setLiveProgress(null);
+    setCoarseHint(null);
     const res = await captureHighAccuracyPosition({
-      targetAccuracyMeters: 10,
+      targetAccuracyMeters: 12,
+      maxAllowedAccuracyMeters: MAX_GPS_ACCURACY_METERS,
       minSamples: 3,
       targetSamples: 5,
-      maxWaitMs: 14000,
+      maxWaitMs: 25000,
       signal: controller.signal,
       onProgress: (partial) => {
-        latestFix = partial;
-        setPhoneFix(partial);
+        setLiveProgress(partial);
+        if (partial.meetsThreshold) {
+          setPhoneFix(partial);
+        }
       },
     });
 
@@ -134,20 +168,74 @@ export function FinderView({
 
     if (res.ok) {
       setPhoneFix(res.fix);
+      setCoarseHint(null);
       setGpsStatus('ready');
+      void lookupAddress(res.fix.lat, res.fix.lng);
       onNotify(
         `Ubicación exacta del celular lista (±${res.fix.accuracy} m · ${res.fix.usedSamplesCount}/${res.fix.samplesCount} lecturas).`,
         'success'
       );
+    } else if (res.reason === 'low_accuracy') {
+      setPhoneFix(null);
+      setCoarseHint(res.bestCoarseFix || null);
+      setGpsStatus('low_accuracy');
+      setShowPinMap(true);
+      onNotify(
+        `Tu dispositivo devolvió ±${res.bestCoarseFix?.accuracy ?? '?'} m (supera ±${MAX_GPS_ACCURACY_METERS} m). Buscá la calle y altura o tocá el punto exacto en el mapa.`,
+        'warning'
+      );
     } else {
-      setGpsStatus(latestFix ? 'ready' : 'error');
+      setGpsStatus('error');
       onNotify(
         res.reason === 'denied'
           ? 'Permití el acceso al GPS en tu navegador para compartir la ubicación exacta.'
-          : 'No pudimos fijar el GPS todavía. Probá al aire libre o tocá el botón de nuevo.',
+          : 'No pudimos fijar el GPS dentro de ±60 m. Probá al aire libre o buscá la calle en el mapa.',
         'warning'
       );
     }
+  };
+
+  const handleSearchAddress = async () => {
+    const q = addressQuery.trim();
+    if (q.length < 4) {
+      onNotify('Escribí al menos la calle, altura o barrio para buscar.', 'info');
+      return;
+    }
+    setSearchingAddress(true);
+    const hits = await forwardGeocodeAddress(q);
+    setSearchingAddress(false);
+    setAddressResults(hits);
+    if (hits.length === 0) {
+      onNotify('No encontramos esa dirección. Probá agregando barrio o ciudad.', 'info');
+    }
+  };
+
+  const handleApplyPlace = (place: GeocodedPlace) => {
+    const confirmed: HighAccuracyFix = {
+      lat: place.lat,
+      lng: place.lng,
+      accuracy: 8,
+      samplesCount: 1,
+      usedSamplesCount: 1,
+      targetSamples: 1,
+      bestSingleAccuracy: 8,
+      meetsThreshold: true,
+      manualConfirmed: true,
+      timestamp: Date.now(),
+    };
+    setPhoneFix(confirmed);
+    setCoarseHint(null);
+    setGpsStatus('ready');
+    setResolvedAddress({
+      fullAddress: place.label,
+      publicArea: place.publicArea,
+      streetLine: place.label,
+      hasStreet: true,
+      isRural: false,
+    });
+    setAddressResults([]);
+    setShowPinMap(true);
+    onNotify(`Ubicación fijada en «${place.label}». Podés afinar el pin tocando el mapa.`, 'success');
   };
 
   const handleSubmitCode = (e: FormEvent) => {
@@ -312,17 +400,37 @@ export function FinderView({
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-[#173F35]">
                     {gpsStatus === 'locating'
-                      ? phoneFix
-                        ? `Calibrando GPS (${phoneFix.samplesCount}/${phoneFix.targetSamples}) · ±${phoneFix.accuracy} m...`
-                        : 'Obteniendo ubicación exacta del celular...'
+                      ? liveProgress
+                        ? liveProgress.meetsThreshold
+                          ? `Calibrando GPS (${liveProgress.samplesCount}/${liveProgress.targetSamples}) · ±${liveProgress.accuracy} m`
+                          : `Esperando señal precisa ≤60 m (actual ±${liveProgress.accuracy} m)...`
+                        : 'Buscando satélites GPS (margen máximo ±60 m)...'
                       : gpsStatus === 'ready' && phoneFix
-                      ? `Ubicación lista (±${phoneFix.accuracy} m · ${getAccuracyLabel(phoneFix.accuracy)})`
-                      : 'Ubicación exacta del celular (opcional)'}
+                      ? phoneFix.manualConfirmed
+                        ? `Punto confirmado en el mapa (±${phoneFix.accuracy} m)`
+                        : `Ubicación lista (±${phoneFix.accuracy} m · ${getAccuracyLabel(phoneFix.accuracy)})`
+                      : gpsStatus === 'low_accuracy'
+                      ? `Señal imprecisa (±${coarseHint?.accuracy ?? '?'} m) · Supera ±${MAX_GPS_ACCURACY_METERS} m`
+                      : `Ubicación exacta del celular (máximo ±${MAX_GPS_ACCURACY_METERS} m)`}
                   </p>
                   <p className="text-[11px] text-[#55665E] leading-relaxed">
-                    {gpsStatus === 'ready' && phoneFix
-                      ? `${phoneFix.lat.toFixed(6)}, ${phoneFix.lng.toFixed(6)} · Se enviará solo al dueño al abrir la ficha.`
-                      : 'Activala antes de ingresar el código para enviar con máxima exactitud dónde está la mascota.'}
+                    {gpsStatus === 'ready' && phoneFix ? (
+                      <>
+                        {resolvingAddress
+                          ? 'Buscando calle y altura...'
+                          : resolvedAddress?.fullAddress
+                          ? `${resolvedAddress.fullAddress} · `
+                          : 'Zona rural / sin numeración de calle · '}
+                        <span className="font-mono tabular-nums">
+                          {phoneFix.lat.toFixed(6)}, {phoneFix.lng.toFixed(6)}
+                        </span>
+                        {' · Se enviará solo al dueño al abrir la ficha.'}
+                      </>
+                    ) : gpsStatus === 'low_accuracy' ? (
+                      'En PC o interiores el navegador suele usar ubicación aproximada por red. Escribí calle y altura o tocá el punto exacto en el mapa (o usá un celular al aire libre).'
+                    ) : (
+                      'Activala antes de ingresar el código. Rechazamos lecturas imprecisas (>60 m) y filtramos con Kalman para máxima exactitud.'
+                    )}
                   </p>
                 </div>
               </div>
@@ -337,8 +445,8 @@ export function FinderView({
                 <span>
                   {gpsStatus === 'locating'
                     ? 'Ubicando...'
-                    : gpsStatus === 'ready'
-                    ? 'Recalibrar GPS'
+                    : gpsStatus === 'ready' || gpsStatus === 'low_accuracy'
+                    ? 'Reintentar GPS'
                     : 'Usar GPS del celular'}
                 </span>
               </button>
@@ -346,15 +454,60 @@ export function FinderView({
 
             {gpsStatus === 'error' && (
               <p className="text-[11px] text-[#9A3412]">
-                No pudimos leer el GPS. Revisá los permisos de ubicación del navegador o probá abrir directamente la ficha.
+                No pudimos leer el GPS dentro de ±{MAX_GPS_ACCURACY_METERS} m. Revisá los permisos de «Ubicación precisa» del navegador o marcá la dirección abajo.
               </p>
             )}
 
-            {phoneFix && (
+            {/* Street / House number search when coarse GPS or adjusting manually */}
+            {(phoneFix || gpsStatus === 'low_accuracy' || showPinMap) && (
               <div className="pt-2 border-t border-[#EFEAE0] space-y-2.5">
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    value={addressQuery}
+                    onChange={(e) => setAddressQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void handleSearchAddress();
+                      }
+                    }}
+                    placeholder="Buscar calle y altura, barrio o plaza (ej.: Rivadavia 4500, Caballito)"
+                    className="flex-1 h-9 px-3 rounded-xl border border-[#D4CBB9] bg-white text-xs text-[#1E2B26] placeholder:text-[#55665E]/65 focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
+                  />
+                  <button
+                    type="button"
+                    disabled={searchingAddress}
+                    onClick={() => void handleSearchAddress()}
+                    className="h-9 px-3.5 rounded-xl bg-[#173F35] text-[#FAF8F4] text-xs font-medium hover:bg-[#102E26] disabled:opacity-60 whitespace-nowrap cursor-pointer"
+                  >
+                    {searchingAddress ? 'Buscando...' : 'Buscar dirección'}
+                  </button>
+                </div>
+
+                {addressResults.length > 0 && (
+                  <ul className="rounded-xl border border-[#E2DACB] bg-white divide-y divide-[#EFEAE0] overflow-hidden">
+                    {addressResults.map((place, i) => (
+                      <li key={`${place.lat}-${place.lng}-${i}`}>
+                        <button
+                          type="button"
+                          onClick={() => handleApplyPlace(place)}
+                          className="w-full text-left px-3 py-2 text-xs text-[#1E2B26] hover:bg-[#E3ECE6]/60 transition-colors cursor-pointer"
+                        >
+                          {place.label}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                   <span className="text-[#55665E]">
-                    {phoneFix.usedSamplesCount}/{phoneFix.samplesCount} lecturas promediadas para mayor precisión
+                    {phoneFix
+                      ? phoneFix.manualConfirmed
+                        ? 'Punto confirmado manualmente (precisión óptima ≤60 m)'
+                        : `${phoneFix.usedSamplesCount}/${phoneFix.samplesCount} lecturas filtradas (Kalman ≤60 m)`
+                      : 'No se guardará la señal imprecisa: tocá el mapa para marcar el punto exacto.'}
                   </span>
                   <button
                     type="button"
@@ -365,42 +518,56 @@ export function FinderView({
                   </button>
                 </div>
 
-                {showPinMap && (
+                {showPinMap && (phoneFix || coarseHint) && (
                   <div className="space-y-1.5">
                     <HuellitasMap
-                      center={{ lat: phoneFix.lat, lng: phoneFix.lng }}
-                      zoom={17}
+                      center={{
+                        lat: (phoneFix || coarseHint)!.lat,
+                        lng: (phoneFix || coarseHint)!.lng,
+                      }}
+                      zoom={phoneFix ? 17 : 14}
                       mode="picker"
                       onPickLocation={(coords) => {
-                        setPhoneFix((prev) =>
-                          prev
-                            ? {
-                                ...prev,
-                                lat: Number(coords.lat.toFixed(6)),
-                                lng: Number(coords.lng.toFixed(6)),
-                                accuracy: Math.min(prev.accuracy, 5),
-                                timestamp: Date.now(),
-                              }
-                            : prev
-                        );
-                        onNotify('Punto exacto ajustado manualmente en el mapa.', 'success');
+                        const lat = Number(coords.lat.toFixed(6));
+                        const lng = Number(coords.lng.toFixed(6));
+                        setPhoneFix({
+                          lat,
+                          lng,
+                          accuracy: 5,
+                          samplesCount: 1,
+                          usedSamplesCount: 1,
+                          targetSamples: 1,
+                          bestSingleAccuracy: 5,
+                          meetsThreshold: true,
+                          manualConfirmed: true,
+                          timestamp: Date.now(),
+                        });
+                        setCoarseHint(null);
+                        setGpsStatus('ready');
+                        void lookupAddress(lat, lng);
+                        onNotify('Punto exacto confirmado en el mapa (±5 m).', 'success');
                       }}
-                      markers={[
-                        {
-                          id: 'finder-pin',
-                          lat: phoneFix.lat,
-                          lng: phoneFix.lng,
-                          label: 'Lugar exacto donde está la mascota',
-                          sublabel: `Precisión ±${phoneFix.accuracy} m`,
-                          kind: 'sighting',
-                          accuracyMeters: phoneFix.accuracy,
-                          pulsing: true,
-                        },
-                      ]}
-                      heightClass="h-48"
+                      markers={
+                        phoneFix
+                          ? [
+                              {
+                                id: 'finder-pin',
+                                lat: phoneFix.lat,
+                                lng: phoneFix.lng,
+                                label: 'Lugar exacto donde está la mascota',
+                                address: resolvedAddress?.fullAddress || undefined,
+                                sublabel: `Precisión ±${phoneFix.accuracy} m`,
+                                kind: 'sighting',
+                                accuracyMeters: phoneFix.accuracy,
+                                pulsing: true,
+                              },
+                            ]
+                          : []
+                      }
+                      heightClass="h-52"
                     />
                     <p className="text-[11px] text-[#55665E]">
-                      Tocá el mapa si querés mover el pin al lugar exacto donde la encontraste.
+                      Usá la rueda del mouse o pellizcá para acercar y tocá el mapa donde viste a la mascota.
                     </p>
                   </div>
                 )}

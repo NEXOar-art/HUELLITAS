@@ -26,7 +26,14 @@ import {
   captureHighAccuracyPosition,
   getAccuracyLabel,
   HighAccuracyFix,
+  MAX_GPS_ACCURACY_METERS,
 } from '../lib/geolocation';
+import {
+  forwardGeocodeAddress,
+  GeocodedPlace,
+  ResolvedAddress,
+  reverseGeocodeAddress,
+} from '../lib/geocoding';
 import {
   clampString,
   DEMO_PET,
@@ -58,7 +65,15 @@ interface PublicPetCardProps {
   onNotify: (msg: string, tone?: 'success' | 'info' | 'warning') => void;
 }
 
-type GeoState = 'idle' | 'requesting' | 'registered' | 'paused' | 'denied' | 'error' | 'unavailable';
+type GeoState =
+  | 'idle'
+  | 'requesting'
+  | 'registered'
+  | 'low_accuracy'
+  | 'paused'
+  | 'denied'
+  | 'error'
+  | 'unavailable';
 
 export function PublicPetCard({
   petCode,
@@ -78,7 +93,16 @@ export function PublicPetCard({
 
   const [geoState, setGeoState] = useState<GeoState>('idle');
   const [liveAccuracy, setLiveAccuracy] = useState<number | null>(null);
-  const [liveProgress, setLiveProgress] = useState<{ count: number; target: number } | null>(null);
+  const [liveProgress, setLiveProgress] = useState<{
+    count: number;
+    target: number;
+    meetsThreshold: boolean;
+  } | null>(null);
+  const [coarseHint, setCoarseHint] = useState<HighAccuracyFix | null>(null);
+  const [showPrecisionPicker, setShowPrecisionPicker] = useState(false);
+  const [pickerQuery, setPickerQuery] = useState('');
+  const [pickerSearching, setPickerSearching] = useState(false);
+  const [pickerResults, setPickerResults] = useState<GeocodedPlace[]>([]);
   const [lastCoords, setLastCoords] = useState<{
     lat: number;
     lng: number;
@@ -86,6 +110,7 @@ export function PublicPetCard({
     samplesCount: number;
     usedSamplesCount: number;
   } | null>(null);
+  const [lastAddress, setLastAddress] = useState<ResolvedAddress | null>(null);
   const [connectedSightingId, setConnectedSightingId] = useState<string | null>(null);
   const autoRequestedRef = useRef<string | null>(null);
   const geoAbortRef = useRef<AbortController | null>(null);
@@ -102,7 +127,12 @@ export function PublicPetCard({
     setGeoState('idle');
     setLiveAccuracy(null);
     setLiveProgress(null);
+    setCoarseHint(null);
+    setShowPrecisionPicker(false);
+    setPickerQuery('');
+    setPickerResults([]);
     setLastCoords(null);
+    setLastAddress(null);
     setConnectedSightingId(null);
     setNoteSent(false);
     setFinderName('');
@@ -191,8 +221,22 @@ export function PublicPetCard({
       } = fix;
       const approx = jitterCoordinates(exactLat, exactLng);
       setLiveAccuracy(accuracy);
-      setLiveProgress({ count: samplesCount, target: fix.targetSamples });
+      setLiveProgress({
+        count: samplesCount,
+        target: fix.targetSamples,
+        meetsThreshold: fix.meetsThreshold,
+      });
       setLastCoords({ lat: exactLat, lng: exactLng, accuracy, samplesCount, usedSamplesCount });
+      setCoarseHint(null);
+      setShowPrecisionPicker(false);
+
+      const resolved = await reverseGeocodeAddress(exactLat, exactLng);
+      setLastAddress(resolved);
+
+      const publicZoneLabel =
+        resolved.publicArea || targetPet.approxAreaName || 'Zona cercana reportada';
+      const privateZoneLabel =
+        resolved.fullAddress || targetPet.approxAreaName || 'Avistamiento directo';
 
       if (isDemo) {
         const demoSighting: PublicSighting = {
@@ -200,7 +244,7 @@ export function PublicPetCard({
           petCode: DEMO_PET_CODE,
           approxLat: approx.lat,
           approxLng: approx.lng,
-          zoneLabel: 'Ubicación de prueba (modo interactivo)',
+          zoneLabel: resolved.publicArea || 'Ubicación de prueba (modo interactivo)',
           source,
           finderNote: `Avistamiento simulado · ${usedSamplesCount}/${samplesCount} lecturas GPS (±${accuracy}m).`,
           active: true,
@@ -214,7 +258,9 @@ export function PublicPetCard({
         setConnectedSightingId(demoSighting.id);
         setGeoState('registered');
         onNotify(
-          `GPS calibrado con ${samplesCount} lecturas (±${accuracy}m) en el mapa aproximado.`,
+          resolved.fullAddress
+            ? `GPS calibrado: ${resolved.fullAddress} (±${accuracy}m).`
+            : `GPS calibrado con ${samplesCount} lecturas (±${accuracy}m) en el mapa aproximado.`,
           'success'
         );
         return;
@@ -222,15 +268,15 @@ export function PublicPetCard({
 
       const sightingId = generateId('av');
       try {
+        const addressNote = resolved.fullAddress
+          ? ` Dirección aproximada: ${resolved.fullAddress}.`
+          : ' Zona sin numeración de calle (solo coordenadas GPS).';
         const batch = writeBatch(db);
         batch.set(doc(db, 'pets', targetPet.petCode, 'publicSightings', sightingId), {
           petCode: targetPet.petCode,
           approxLat: approx.lat,
           approxLng: approx.lng,
-          zoneLabel: clampString(
-            targetPet.approxAreaName || 'Zona cercana reportada',
-            FIELD_LIMITS.zoneLabel
-          ),
+          zoneLabel: clampString(publicZoneLabel, FIELD_LIMITS.zoneLabel),
           source,
           finderNote: 'Avistamiento registrado automáticamente al escanear.',
           active: true,
@@ -243,14 +289,14 @@ export function PublicPetCard({
           exactLat,
           exactLng,
           accuracyMeters: Math.max(1, Math.min(100000, accuracy)),
-          zoneLabel: clampString(
-            targetPet.approxAreaName || 'Avistamiento directo',
-            FIELD_LIMITS.zoneLabel
-          ),
+          zoneLabel: clampString(privateZoneLabel, FIELD_LIMITS.zoneLabel),
           source,
           finderName: '',
           finderPhone: '',
-          finderMessage: `Avistamiento de alta precisión (${usedSamplesCount}/${samplesCount} lecturas GPS · ±${accuracy}m · ${getAccuracyLabel(accuracy)}).`,
+          finderMessage: clampString(
+            `Avistamiento de alta precisión (${usedSamplesCount}/${samplesCount} lecturas GPS · ±${accuracy}m · ${getAccuracyLabel(accuracy)}).${addressNote}`,
+            FIELD_LIMITS.finderMessage
+          ),
           isRead: false,
           active: true,
           createdAt: serverTimestamp(),
@@ -267,7 +313,7 @@ export function PublicPetCard({
               petCode: targetPet.petCode,
               approxLat: approx.lat,
               approxLng: approx.lng,
-              zoneLabel: targetPet.approxAreaName || 'Zona cercana reportada',
+              zoneLabel: clampString(publicZoneLabel, FIELD_LIMITS.zoneLabel),
               source,
               finderNote: 'Avistamiento registrado automáticamente al escanear.',
               active: true,
@@ -312,18 +358,21 @@ export function PublicPetCard({
       setGeoState('requesting');
       setLiveAccuracy(null);
       setLiveProgress(null);
+      setCoarseHint(null);
 
       const res = await captureHighAccuracyPosition({
         targetAccuracyMeters: 12,
+        maxAllowedAccuracyMeters: MAX_GPS_ACCURACY_METERS,
         minSamples: 3,
         targetSamples: 5,
-        maxWaitMs: 14000,
+        maxWaitMs: 25000,
         signal: controller.signal,
         onProgress: (partial) => {
           setLiveAccuracy(Math.round(partial.accuracy));
           setLiveProgress({
             count: partial.samplesCount,
             target: partial.targetSamples,
+            meetsThreshold: partial.meetsThreshold,
           });
         },
       });
@@ -331,14 +380,57 @@ export function PublicPetCard({
       if (controller.signal.aborted) return;
 
       if (!res.ok) {
+        if (res.reason === 'low_accuracy') {
+          setCoarseHint(res.bestCoarseFix || null);
+          setGeoState('low_accuracy');
+          setShowPrecisionPicker(true);
+          onNotify(
+            `El GPS devolvió ±${res.bestCoarseFix?.accuracy ?? '?'} m (supera ±${MAX_GPS_ACCURACY_METERS} m). Confirmá la calle o tocá el mapa para enviar una ubicación precisa.`,
+            'warning'
+          );
+          return;
+        }
         setGeoState(res.reason === 'unavailable' ? 'unavailable' : 'denied');
         return;
       }
 
       await persistSightingFix(targetPet, res.fix);
     },
-    [persistSightingFix]
+    [persistSightingFix, onNotify]
   );
+
+  const handlePickerSearch = async () => {
+    const q = pickerQuery.trim();
+    if (q.length < 4) {
+      onNotify('Escribí al menos la calle, altura o barrio.', 'info');
+      return;
+    }
+    setPickerSearching(true);
+    const hits = await forwardGeocodeAddress(q);
+    setPickerSearching(false);
+    setPickerResults(hits);
+    if (hits.length === 0) {
+      onNotify('No encontramos esa dirección. Sumá el barrio o la ciudad.', 'info');
+    }
+  };
+
+  const handleConfirmManualSpot = async (lat: number, lng: number) => {
+    if (!pet) return;
+    const confirmed: HighAccuracyFix = {
+      lat: Number(lat.toFixed(6)),
+      lng: Number(lng.toFixed(6)),
+      accuracy: 8,
+      samplesCount: 1,
+      usedSamplesCount: 1,
+      targetSamples: 1,
+      bestSingleAccuracy: 8,
+      meetsThreshold: true,
+      manualConfirmed: true,
+      timestamp: Date.now(),
+    };
+    setPickerResults([]);
+    await persistSightingFix(pet, confirmed);
+  };
 
   // Use pre-captured exact GPS from "Te Encontré" if available, otherwise capture automatically
   useEffect(() => {
@@ -387,7 +479,10 @@ export function PublicPetCard({
         petCode: pet.petCode,
         approxLat: approx.lat,
         approxLng: approx.lng,
-        zoneLabel: clampString(pet.approxAreaName || 'Aviso comunitario', FIELD_LIMITS.zoneLabel),
+        zoneLabel: clampString(
+          lastAddress?.publicArea || pet.approxAreaName || 'Aviso comunitario',
+          FIELD_LIMITS.zoneLabel
+        ),
         source,
         finderNote: clampString(
           finderMessage ? 'Una persona dejó una nota privada para el propietario.' : 'Contacto compartido con la familia.',
@@ -403,7 +498,10 @@ export function PublicPetCard({
         exactLat,
         exactLng,
         accuracyMeters: Math.max(0, Math.min(100000, accuracy)),
-        zoneLabel: clampString(pet.approxAreaName || 'Nota de quien la encontró', FIELD_LIMITS.zoneLabel),
+        zoneLabel: clampString(
+          lastAddress?.fullAddress || pet.approxAreaName || 'Nota de quien la encontró',
+          FIELD_LIMITS.zoneLabel
+        ),
         source,
         finderName: clampString(finderName, FIELD_LIMITS.finderName),
         finderPhone: clampString(finderPhone, FIELD_LIMITS.finderPhone),
@@ -445,6 +543,7 @@ export function PublicPetCard({
       sublabel: `${formatRelativeDate(s.createdAt)} · ${s.finderNote}`,
       kind: 'approx',
       species: pet.species,
+      petName: pet.name,
       pulsing: s.id === connectedSightingId || (geoState === 'registered' && s.id === activeSightings[0]?.id),
     }));
     if (list.length === 0) {
@@ -456,6 +555,7 @@ export function PublicPetCard({
         sublabel: 'Referencia protegida',
         kind: 'approx',
         species: pet.species,
+        petName: pet.name,
         pulsing: geoState === 'requesting',
       });
     }
@@ -559,9 +659,37 @@ export function PublicPetCard({
               />
               <span>
                 {liveProgress && liveAccuracy
-                  ? `Comparando ubicaciones GPS (${liveProgress.count}/${liveProgress.target}) · ±${liveAccuracy} m...`
-                  : 'Tomando varias lecturas GPS para fijar el punto más certero...'}
+                  ? liveProgress.meetsThreshold
+                    ? `Calibrando GPS (${liveProgress.count}/${liveProgress.target}) · ±${liveAccuracy} m...`
+                    : `Esperando señal precisa ≤${MAX_GPS_ACCURACY_METERS} m (actual ±${liveAccuracy} m)...`
+                  : `Buscando señal GPS precisa (máx. ±${MAX_GPS_ACCURACY_METERS} m)...`}
               </span>
+            </div>
+          )}
+          {geoState === 'low_accuracy' && (
+            <div className="space-y-2 text-[#FAF8F4]/95">
+              <div className="flex items-start gap-2.5">
+                <MapPin className="w-4 h-4 text-[#FBBF24] shrink-0 mt-0.5" />
+                <span>
+                  Señal actual: <strong>±{coarseHint?.accuracy ?? '?'} m</strong> (supera el límite de ±{MAX_GPS_ACCURACY_METERS} m). No se envió al mapa para evitar errores. Confirmá la calle o el punto exacto abajo.
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => void runHighAccuracyCapture(pet)}
+                  className="text-[11px] font-medium text-[#D5E3DA] hover:text-white underline underline-offset-2 cursor-pointer"
+                >
+                  Reintentar GPS
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowPrecisionPicker(true)}
+                  className="text-[11px] font-medium text-[#FBBF24] hover:text-white underline underline-offset-2 cursor-pointer"
+                >
+                  Marcar punto exacto abajo
+                </button>
+              </div>
             </div>
           )}
           {geoState === 'registered' && (
@@ -576,7 +704,9 @@ export function PublicPetCard({
                       : ''}
                     .
                   </strong>{' '}
-                  {lastCoords && lastCoords.samplesCount > 1
+                  {lastAddress?.fullAddress
+                    ? `${lastAddress.fullAddress}. `
+                    : lastCoords && lastCoords.samplesCount > 1
                     ? `Calculado combinando ${lastCoords.usedSamplesCount} de ${lastCoords.samplesCount} ubicaciones. `
                     : ''}
                   La ubicación exacta se envió solo a su propietario.
@@ -740,7 +870,11 @@ export function PublicPetCard({
                   <a
                     href={`https://wa.me/${waPhone}?text=${encodeURIComponent(
                       lastCoords
-                        ? `¡Hola! Encontré a ${pet.name} escaneando su collar HUELLITAS (${pet.petCode}). Esta es la ubicación exacta (±${lastCoords.accuracy} m): https://maps.google.com/?q=${lastCoords.lat.toFixed(6)},${lastCoords.lng.toFixed(6)}`
+                        ? `¡Hola! Encontré a ${pet.name} escaneando su collar HUELLITAS (${pet.petCode}).${
+                            lastAddress?.fullAddress
+                              ? ` Dirección: ${lastAddress.fullAddress}.`
+                              : ''
+                          } Ubicación exacta (±${lastCoords.accuracy} m): https://maps.google.com/?q=${lastCoords.lat.toFixed(6)},${lastCoords.lng.toFixed(6)}`
                         : `Hola! Encontré a ${pet.name} escaneando su collar HUELLITAS (${pet.petCode}).`
                     )}`}
                     target="_blank"
@@ -772,7 +906,9 @@ export function PublicPetCard({
                 </div>
                 <p className="text-[11px] text-[#55665E]">
                   {lastCoords
-                    ? `Tu mensaje incluirá el enlace exacto del mapa (±${lastCoords.accuracy} m · ${lastCoords.lat.toFixed(5)}, ${lastCoords.lng.toFixed(5)}). `
+                    ? `Tu mensaje incluirá${
+                        lastAddress?.fullAddress ? ` «${lastAddress.fullAddress}» y` : ''
+                      } el enlace exacto del mapa (±${lastCoords.accuracy} m · ${lastCoords.lat.toFixed(5)}, ${lastCoords.lng.toFixed(5)}). `
                     : ''}
                   Por privacidad, los datos personales de la familia permanecen ocultos y protegidos.
                 </p>
@@ -811,6 +947,72 @@ export function PublicPetCard({
             onSelectMarker={(id) => setConnectedSightingId(id)}
             heightClass="h-72"
           />
+
+          {/* Precision refinement picker when automatic GPS exceeds ±60 m */}
+          {showPrecisionPicker && pet.alertsEnabled && (
+            <div className="mt-4 rounded-2xl border border-[#E7C28D] bg-[#FEF3E2]/65 p-4 space-y-3">
+              <div>
+                <p className="text-xs font-semibold text-[#7C3508]">
+                  Fijá la ubicación exacta (límite ±{MAX_GPS_ACCURACY_METERS} m)
+                </p>
+                <p className="text-[11px] text-[#7C3508]/90 mt-0.5">
+                  Tu dispositivo devolvió una lectura por red imprecisa (±{coarseHint?.accuracy ?? '?'} m). Buscá la calle y altura o tocá el lugar exacto en el mapa para avisar al dueño sin errores.
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  value={pickerQuery}
+                  onChange={(e) => setPickerQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void handlePickerSearch();
+                    }
+                  }}
+                  placeholder="Ej.: Av. Santa Fe 3200, Palermo"
+                  className="flex-1 h-9 px-3 rounded-xl border border-[#D4CBB9] bg-white text-xs text-[#1E2B26] focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
+                />
+                <button
+                  type="button"
+                  disabled={pickerSearching}
+                  onClick={() => void handlePickerSearch()}
+                  className="h-9 px-3.5 rounded-xl bg-[#173F35] text-[#FAF8F4] text-xs font-medium hover:bg-[#102E26] disabled:opacity-60 whitespace-nowrap cursor-pointer"
+                >
+                  {pickerSearching ? 'Buscando...' : 'Buscar'}
+                </button>
+              </div>
+              {pickerResults.length > 0 && (
+                <ul className="rounded-xl border border-[#E2DACB] bg-white divide-y divide-[#EFEAE0] overflow-hidden">
+                  {pickerResults.map((place, i) => (
+                    <li key={`${place.lat}-${place.lng}-${i}`}>
+                      <button
+                        type="button"
+                        onClick={() => void handleConfirmManualSpot(place.lat, place.lng)}
+                        className="w-full text-left px-3 py-2 text-xs text-[#1E2B26] hover:bg-[#E3ECE6]/60 transition-colors cursor-pointer"
+                      >
+                        {place.label}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <HuellitasMap
+                center={{
+                  lat: coarseHint?.lat ?? pet.approxLat,
+                  lng: coarseHint?.lng ?? pet.approxLng,
+                }}
+                zoom={15}
+                mode="picker"
+                markers={[]}
+                onPickLocation={(coords) => void handleConfirmManualSpot(coords.lat, coords.lng)}
+                heightClass="h-52"
+              />
+              <p className="text-[11px] text-[#7C3508]/90">
+                Tocá exactamente la esquina o altura donde está {pet.name} para registrarla (±8 m) y enviársela al dueño.
+              </p>
+            </div>
+          )}
 
           {pet.status === 'reunited' && activeSightings.length === 0 && (
             <p className="mt-4 rounded-2xl bg-[#E3ECE6]/70 border border-[#C9D6CE] px-4 py-3 text-xs text-[#173F35]">

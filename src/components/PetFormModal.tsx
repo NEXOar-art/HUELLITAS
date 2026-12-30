@@ -4,7 +4,11 @@ import { CheckCircle2, MapPin, RefreshCw, Upload, X } from 'lucide-react';
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import { findNextAvailableCode, isOfficialCode } from '../lib/codes';
 import { db } from '../lib/firebase';
-import { captureHighAccuracyPosition, getAccuracyLabel } from '../lib/geolocation';
+import {
+  captureHighAccuracyPosition,
+  getAccuracyLabel,
+  MAX_GPS_ACCURACY_METERS,
+} from '../lib/geolocation';
 import { PET_PHOTO_DOC_PREFIX, uploadPetPhoto } from '../lib/storage';
 import {
   clampString,
@@ -249,20 +253,25 @@ export function PetFormModal({
       return;
     }
     setCalibratingGps(true);
-    setGpsProgress('GPS (0/5)');
+    setGpsProgress(`GPS ≤${MAX_GPS_ACCURACY_METERS}m`);
     const res = await captureHighAccuracyPosition({
       targetAccuracyMeters: 12,
+      maxAllowedAccuracyMeters: MAX_GPS_ACCURACY_METERS,
       minSamples: 3,
       targetSamples: 5,
-      maxWaitMs: 12000,
+      maxWaitMs: 25000,
       onProgress: (partial) => {
-        setHomeCoords({
-          lat: partial.lat,
-          lng: partial.lng,
-        });
-        setGpsProgress(
-          `GPS ${partial.samplesCount}/${partial.targetSamples} · ±${partial.accuracy}m`
-        );
+        if (partial.meetsThreshold) {
+          setHomeCoords({
+            lat: partial.lat,
+            lng: partial.lng,
+          });
+          setGpsProgress(
+            `GPS ${partial.samplesCount}/${partial.targetSamples} · ±${partial.accuracy}m`
+          );
+        } else {
+          setGpsProgress(`Esperando ≤${MAX_GPS_ACCURACY_METERS}m (±${partial.accuracy}m)`);
+        }
       },
     });
     setCalibratingGps(false);
@@ -276,8 +285,19 @@ export function PetFormModal({
         `Ubicación fijada con ${res.fix.usedSamplesCount}/${res.fix.samplesCount} lecturas GPS (±${res.fix.accuracy} m · ${getAccuracyLabel(res.fix.accuracy)}).`,
         'success'
       );
+    } else if (res.reason === 'low_accuracy') {
+      if (res.bestCoarseFix) {
+        setHomeCoords({
+          lat: res.bestCoarseFix.lat,
+          lng: res.bestCoarseFix.lng,
+        });
+      }
+      onNotify(
+        `Tu dispositivo devolvió ±${res.bestCoarseFix?.accuracy ?? '?'} m (supera ±${MAX_GPS_ACCURACY_METERS} m). Acercá y tocá tu cuadra exacta en el mapa.`,
+        'warning'
+      );
     } else {
-      onNotify('No pudimos obtener tu ubicación GPS exacta. Tocá directamente el mapa.', 'warning');
+      onNotify('No pudimos obtener tu ubicación GPS exacta (≤60 m). Tocá directamente el mapa.', 'warning');
     }
   };
 

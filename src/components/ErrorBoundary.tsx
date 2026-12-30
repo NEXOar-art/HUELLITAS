@@ -34,21 +34,21 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#FAF8F4] text-[#1E2B26] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white border border-[#E2DACB] rounded-3xl p-8 text-center">
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-[#E3ECE6] text-[#173F35] flex items-center justify-center mb-5">
+        <div className="min-h-screen bg-[#FFFBF6] text-[#26201D] flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-white border border-[#E8D9C8] rounded-3xl p-8 text-center">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-[#E0F4F1] text-[#0E6E68] flex items-center justify-center mb-5">
               <PawMark className="w-7 h-7" />
             </div>
-            <h1 className="font-display text-2xl font-semibold text-[#173F35] mb-3">
+            <h1 className="font-display text-2xl font-semibold text-[#0E6E68] mb-3">
               HUELLITAS necesita recargar
             </h1>
-            <p className="text-sm text-[#55665E] leading-relaxed mb-6">
+            <p className="text-sm text-[#63564E] leading-relaxed mb-6">
               {this.state.message}
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="px-6 py-3 rounded-xl bg-[#173F35] text-white text-sm font-medium hover:bg-[#102E26] transition-colors cursor-pointer"
+              className="px-6 py-3 rounded-xl bg-[#0E6E68] text-white text-sm font-medium hover:bg-[#0A5652] transition-colors cursor-pointer"
             >
               Recargar HUELLITAS
             </button>

@@ -568,11 +568,11 @@ export function PublicPetCard({
         <motion.div
           animate={{ scale: [0.92, 1.08, 0.92], opacity: [0.6, 1, 0.6] }}
           transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
-          className="w-16 h-16 mx-auto rounded-3xl bg-[#E3ECE6] text-[#173F35] flex items-center justify-center mb-4"
+          className="w-16 h-16 mx-auto rounded-3xl bg-[#E0F4F1] text-[#0E6E68] flex items-center justify-center mb-4"
         >
           <PawMark className="w-8 h-8" />
         </motion.div>
-        <p className="font-display text-xl text-[#173F35]">Abriendo ficha HUELLITAS...</p>
+        <p className="font-display text-xl text-[#0E6E68]">Abriendo ficha HUELLITAS...</p>
       </div>
     );
   }
@@ -580,21 +580,21 @@ export function PublicPetCard({
   if (notFound || !pet) {
     return (
       <div className="max-w-xl mx-auto px-5 py-16 text-center">
-        <div className="rounded-3xl bg-white border border-[#E2DACB] p-9">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-[#EFEAE0] text-[#173F35] flex items-center justify-center mb-4">
+        <div className="rounded-3xl bg-white border border-[#E8D9C8] p-9">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-[#F8EFE4] text-[#0E6E68] flex items-center justify-center mb-4">
             <PawMark className="w-7 h-7" />
           </div>
-          <h1 className="font-display text-2xl font-semibold text-[#173F35] mb-2">
+          <h1 className="font-display text-2xl font-semibold text-[#0E6E68] mb-2">
             No encontramos el código {petCode}
           </h1>
-          <p className="text-sm text-[#55665E] leading-relaxed mb-6">
+          <p className="text-sm text-[#63564E] leading-relaxed mb-6">
             Revisá que los caracteres del collar estén bien escritos o explorá las alertas
             activas en HUELLITAS.
           </p>
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#173F35] text-[#FAF8F4] text-sm font-medium hover:bg-[#102E26] cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0E6E68] text-[#FFFBF6] text-sm font-medium hover:bg-[#0A5652] cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Volver a «Te Encontré»</span>
@@ -612,7 +612,7 @@ export function PublicPetCard({
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex items-center gap-2 text-sm text-[#55665E] hover:text-[#173F35] mb-6 transition-colors cursor-pointer"
+        className="inline-flex items-center gap-2 text-sm text-[#63564E] hover:text-[#0E6E68] mb-6 transition-colors cursor-pointer"
       >
         <ArrowLeft className="w-4 h-4" />
         <span>Volver</span>
@@ -623,10 +623,10 @@ export function PublicPetCard({
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-        className="rounded-[2rem] bg-[#173F35] text-[#FAF8F4] p-6 md:p-8 mb-6 flex flex-col md:flex-row md:items-center justify-between gap-5"
+        className="rounded-[2rem] bg-[#0E6E68] text-[#FFFBF6] p-6 md:p-8 mb-6 flex flex-col md:flex-row md:items-center justify-between gap-5"
       >
         <div>
-          <div className="inline-flex items-center gap-2 text-xs text-[#D5E3DA] mb-2">
+          <div className="inline-flex items-center gap-2 text-xs text-[#BCE6DF] mb-2">
             <PawMark className="w-4 h-4" />
             <span>
               {source === 'qr'
@@ -641,7 +641,7 @@ export function PublicPetCard({
           <h1 className="font-display text-2xl md:text-3xl font-semibold mb-1.5">
             ¡Gracias por ayudar a esta mascota!
           </h1>
-          <p className="text-sm text-[#FAF8F4]/85">
+          <p className="text-sm text-[#FFFBF6]/85">
             {isDemo
               ? 'Vista previa interactiva de cómo ve la ficha quien escanea el collar.'
               : `Estado actual: ${PET_STATUS_LABELS[pet.status]} · ${SPECIES_LABELS[pet.species]}`}
@@ -649,13 +649,13 @@ export function PublicPetCard({
         </div>
 
         {/* Automatic Geolocation Status Feedback */}
-        <div className="rounded-2xl bg-[#FAF8F4]/12 border border-[#FAF8F4]/20 px-4 py-3 text-xs md:max-w-xs shrink-0">
+        <div className="rounded-2xl bg-[#FFFBF6]/12 border border-[#FFFBF6]/20 px-4 py-3 text-xs md:max-w-xs shrink-0">
           {geoState === 'requesting' && (
-            <div className="flex items-center gap-2.5 text-[#FAF8F4]">
+            <div className="flex items-center gap-2.5 text-[#FFFBF6]">
               <motion.span
                 animate={{ scale: [1, 1.35, 1], opacity: [0.6, 1, 0.6] }}
                 transition={{ duration: 1.2, repeat: Infinity }}
-                className="w-2.5 h-2.5 rounded-full bg-[#D5E3DA] shrink-0"
+                className="w-2.5 h-2.5 rounded-full bg-[#BCE6DF] shrink-0"
               />
               <span>
                 {liveProgress && liveAccuracy
@@ -667,7 +667,7 @@ export function PublicPetCard({
             </div>
           )}
           {geoState === 'low_accuracy' && (
-            <div className="space-y-2 text-[#FAF8F4]/95">
+            <div className="space-y-2 text-[#FFFBF6]/95">
               <div className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-[#FBBF24] shrink-0 mt-0.5" />
                 <span>
@@ -678,7 +678,7 @@ export function PublicPetCard({
                 <button
                   type="button"
                   onClick={() => void runHighAccuracyCapture(pet)}
-                  className="text-[11px] font-medium text-[#D5E3DA] hover:text-white underline underline-offset-2 cursor-pointer"
+                  className="text-[11px] font-medium text-[#BCE6DF] hover:text-white underline underline-offset-2 cursor-pointer"
                 >
                   Reintentar GPS
                 </button>
@@ -694,7 +694,7 @@ export function PublicPetCard({
           )}
           {geoState === 'registered' && (
             <div className="space-y-2">
-              <div className="flex items-start gap-2.5 text-[#FAF8F4]">
+              <div className="flex items-start gap-2.5 text-[#FFFBF6]">
                 <CheckCircle2 className="w-4 h-4 text-[#A7F3D0] shrink-0 mt-0.5" />
                 <span>
                   <strong>
@@ -716,7 +716,7 @@ export function PublicPetCard({
                 <button
                   type="button"
                   onClick={() => void runHighAccuracyCapture(pet)}
-                  className="text-[11px] font-medium text-[#D5E3DA] hover:text-white underline underline-offset-2 cursor-pointer"
+                  className="text-[11px] font-medium text-[#BCE6DF] hover:text-white underline underline-offset-2 cursor-pointer"
                 >
                   Tomar nuevas lecturas GPS para mayor exactitud
                 </button>
@@ -724,13 +724,13 @@ export function PublicPetCard({
             </div>
           )}
           {geoState === 'paused' && (
-            <div className="flex items-start gap-2.5 text-[#D5E3DA]">
+            <div className="flex items-start gap-2.5 text-[#BCE6DF]">
               <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
               <span>Los avisos automáticos están pausados porque la mascota está protegida en casa.</span>
             </div>
           )}
           {geoState === 'denied' && (
-            <div className="space-y-2 text-[#FAF8F4]/90">
+            <div className="space-y-2 text-[#FFFBF6]/90">
               <div className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
@@ -741,14 +741,14 @@ export function PublicPetCard({
               <button
                 type="button"
                 onClick={() => void runHighAccuracyCapture(pet)}
-                className="text-[11px] font-medium text-[#D5E3DA] hover:text-white underline underline-offset-2 cursor-pointer"
+                className="text-[11px] font-medium text-[#BCE6DF] hover:text-white underline underline-offset-2 cursor-pointer"
               >
                 Reintentar GPS de alta precisión
               </button>
             </div>
           )}
           {geoState === 'error' && (
-            <div className="space-y-2 text-[#FAF8F4]/90">
+            <div className="space-y-2 text-[#FFFBF6]/90">
               <div className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
@@ -759,14 +759,14 @@ export function PublicPetCard({
               <button
                 type="button"
                 onClick={() => void runHighAccuracyCapture(pet)}
-                className="text-[11px] font-medium text-[#D5E3DA] hover:text-white underline underline-offset-2 cursor-pointer"
+                className="text-[11px] font-medium text-[#BCE6DF] hover:text-white underline underline-offset-2 cursor-pointer"
               >
                 Reintentar envío de ubicación
               </button>
             </div>
           )}
           {geoState === 'unavailable' && (
-            <div className="flex items-start gap-2.5 text-[#FAF8F4]/90">
+            <div className="flex items-start gap-2.5 text-[#FFFBF6]/90">
               <SmartphoneNfc className="w-4 h-4 shrink-0 mt-0.5" />
               <span>Tu navegador no admite geolocalización. Usá los contactos directos abajo.</span>
             </div>
@@ -780,7 +780,7 @@ export function PublicPetCard({
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.55, delay: 0.08 }}
-          className="group lg:col-span-5 rounded-[2rem] overflow-hidden bg-[#EFEAE0] border border-[#E2DACB] flex"
+          className="group lg:col-span-5 rounded-[2rem] overflow-hidden bg-[#F8EFE4] border border-[#E8D9C8] flex"
         >
           <div className="w-full aspect-[4/3] lg:aspect-auto lg:min-h-[360px] relative overflow-hidden">
             <SafeImage
@@ -796,23 +796,23 @@ export function PublicPetCard({
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.55, delay: 0.14 }}
-          className="lg:col-span-7 bg-white border border-[#E2DACB] rounded-[2rem] p-6 md:p-8 flex flex-col justify-between"
+          className="lg:col-span-7 bg-white border border-[#E8D9C8] rounded-[2rem] p-6 md:p-8 flex flex-col justify-between"
         >
           <div>
             <div className="flex flex-wrap items-baseline justify-between gap-3 mb-2">
-              <h2 className="font-display text-3xl md:text-4xl font-semibold text-[#173F35]">
+              <h2 className="font-display text-3xl md:text-4xl font-semibold text-[#0E6E68]">
                 {pet.name}
               </h2>
               <span
                 className={`text-xs font-semibold ${
-                  pet.status === 'lost' ? 'text-[#B45309]' : 'text-[#5E8B76]'
+                  pet.status === 'lost' ? 'text-[#D44A3A]' : 'text-[#14857C]'
                 }`}
               >
                 {PET_STATUS_LABELS[pet.status]}
               </span>
             </div>
 
-            <p className="text-sm text-[#55665E] mb-4">
+            <p className="text-sm text-[#63564E] mb-4">
               {[
                 SPECIES_LABELS[pet.species],
                 pet.breed,
@@ -825,8 +825,8 @@ export function PublicPetCard({
             </p>
 
             {/* Where the pet was lost */}
-            <div className="inline-flex items-center gap-2 rounded-xl bg-[#FEF3E2]/80 border border-[#E7C28D] px-3.5 py-2 text-xs font-medium text-[#7C3508] mb-5">
-              <MapPin className="w-3.5 h-3.5 text-[#B45309] shrink-0" />
+            <div className="inline-flex items-center gap-2 rounded-xl bg-[#FFF0EC]/80 border border-[#F4B8AE] px-3.5 py-2 text-xs font-medium text-[#8F2C20] mb-5">
+              <MapPin className="w-3.5 h-3.5 text-[#D44A3A] shrink-0" />
               <span>
                 Zona donde se extravió: <strong>{pet.approxAreaName || 'Ver mapa aproximado abajo'}</strong>
               </span>
@@ -834,25 +834,25 @@ export function PublicPetCard({
 
             <div className="space-y-4 mb-6">
               <div>
-                <h3 className="text-xs font-semibold text-[#173F35] mb-1">
+                <h3 className="text-xs font-semibold text-[#0E6E68] mb-1">
                   Características y señas particulares
                 </h3>
-                <p className="text-sm text-[#1E2B26] leading-relaxed">
+                <p className="text-sm text-[#26201D] leading-relaxed">
                   {pet.traits || 'Sin características adicionales cargadas.'}
                 </p>
               </div>
 
-              <div className="rounded-2xl bg-[#EFEAE0]/70 border border-[#E2DACB] p-4">
-                <h3 className="text-xs font-semibold text-[#173F35] mb-1">
+              <div className="rounded-2xl bg-[#F8EFE4]/70 border border-[#E8D9C8] p-4">
+                <h3 className="text-xs font-semibold text-[#0E6E68] mb-1">
                   Cuidados especiales y salud
                 </h3>
-                <p className="text-sm text-[#1E2B26] leading-relaxed">
+                <p className="text-sm text-[#26201D] leading-relaxed">
                   {pet.careNotes || 'No registra alergias ni medicación especial.'}
                 </p>
               </div>
 
               {pet.rewardNote && (
-                <p className="text-xs text-[#55665E] leading-relaxed">
+                <p className="text-xs text-[#63564E] leading-relaxed">
                   {pet.rewardNote}
                 </p>
               )}
@@ -860,8 +860,8 @@ export function PublicPetCard({
           </div>
 
           {/* Strictly Private Owner Contact: WhatsApp Only */}
-          <div className="pt-5 border-t border-[#EFEAE0]">
-            <h3 className="text-xs font-semibold text-[#173F35] mb-3">
+          <div className="pt-5 border-t border-[#F8EFE4]">
+            <h3 className="text-xs font-semibold text-[#0E6E68] mb-3">
               Contacto rápido y privado (WhatsApp)
             </h3>
             {canShowContact && waPhone ? (
@@ -879,7 +879,7 @@ export function PublicPetCard({
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#173F35] text-[#FAF8F4] text-sm font-medium hover:bg-[#102E26] transition-colors"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#0E6E68] text-[#FFFBF6] text-sm font-medium hover:bg-[#0A5652] transition-colors"
                   >
                     <MessageCircle className="w-4 h-4" />
                     <span>
@@ -892,7 +892,7 @@ export function PublicPetCard({
                     type="button"
                     disabled={geoState === 'requesting'}
                     onClick={() => void runHighAccuracyCapture(pet)}
-                    className="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-2xl border border-[#C9D6CE] bg-[#E3ECE6] text-[#173F35] text-xs font-medium hover:bg-[#D5E3DA] disabled:opacity-60 transition-colors cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-2xl border border-[#9FD5CC] bg-[#E0F4F1] text-[#0E6E68] text-xs font-medium hover:bg-[#BCE6DF] disabled:opacity-60 transition-colors cursor-pointer"
                   >
                     <MapPin className="w-3.5 h-3.5" />
                     <span>
@@ -904,7 +904,7 @@ export function PublicPetCard({
                     </span>
                   </button>
                 </div>
-                <p className="text-[11px] text-[#55665E]">
+                <p className="text-[11px] text-[#63564E]">
                   {lastCoords
                     ? `Tu mensaje incluirá${
                         lastAddress?.fullAddress ? ` «${lastAddress.fullAddress}» y` : ''
@@ -914,7 +914,7 @@ export function PublicPetCard({
                 </p>
               </div>
             ) : (
-              <p className="text-sm text-[#55665E]">
+              <p className="text-sm text-[#63564E]">
                 El propietario mantiene sus datos en privado. Podés enviarle un aviso confidencial
                 mediante el formulario de abajo para ayudarla a volver a casa.
               </p>
@@ -925,17 +925,17 @@ export function PublicPetCard({
 
       {/* Public Approximate Map + Private Note Form */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 bg-white border border-[#E2DACB] rounded-[2rem] p-6">
+        <div className="lg:col-span-7 bg-white border border-[#E8D9C8] rounded-[2rem] p-6">
           <div className="flex items-start justify-between gap-4 mb-4">
             <div>
-              <h3 className="font-display text-xl font-semibold text-[#173F35]">
+              <h3 className="font-display text-xl font-semibold text-[#0E6E68]">
                 Mapa público de avistamientos
               </h3>
-              <p className="text-xs text-[#55665E] mt-0.5">
+              <p className="text-xs text-[#63564E] mt-0.5">
                 Por seguridad, las zonas mostradas son aproximadas ({activeSightings.length} activos).
               </p>
             </div>
-            <ShieldCheck className="w-5 h-5 text-[#5E8B76] shrink-0" />
+            <ShieldCheck className="w-5 h-5 text-[#14857C] shrink-0" />
           </div>
 
           <HuellitasMap
@@ -950,12 +950,12 @@ export function PublicPetCard({
 
           {/* Precision refinement picker when automatic GPS exceeds ±60 m */}
           {showPrecisionPicker && pet.alertsEnabled && (
-            <div className="mt-4 rounded-2xl border border-[#E7C28D] bg-[#FEF3E2]/65 p-4 space-y-3">
+            <div className="mt-4 rounded-2xl border border-[#F4B8AE] bg-[#FFF0EC]/65 p-4 space-y-3">
               <div>
-                <p className="text-xs font-semibold text-[#7C3508]">
+                <p className="text-xs font-semibold text-[#8F2C20]">
                   Fijá la ubicación exacta (límite ±{MAX_GPS_ACCURACY_METERS} m)
                 </p>
-                <p className="text-[11px] text-[#7C3508]/90 mt-0.5">
+                <p className="text-[11px] text-[#8F2C20]/90 mt-0.5">
                   Tu dispositivo devolvió una lectura por red imprecisa (±{coarseHint?.accuracy ?? '?'} m). Buscá la calle y altura o tocá el lugar exacto en el mapa para avisar al dueño sin errores.
                 </p>
               </div>
@@ -971,25 +971,25 @@ export function PublicPetCard({
                     }
                   }}
                   placeholder="Ej.: Av. Santa Fe 3200, Palermo"
-                  className="flex-1 h-9 px-3 rounded-xl border border-[#D4CBB9] bg-white text-xs text-[#1E2B26] focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
+                  className="flex-1 h-9 px-3 rounded-xl border border-[#DCC7B0] bg-white text-xs text-[#26201D] focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/20"
                 />
                 <button
                   type="button"
                   disabled={pickerSearching}
                   onClick={() => void handlePickerSearch()}
-                  className="h-9 px-3.5 rounded-xl bg-[#173F35] text-[#FAF8F4] text-xs font-medium hover:bg-[#102E26] disabled:opacity-60 whitespace-nowrap cursor-pointer"
+                  className="h-9 px-3.5 rounded-xl bg-[#0E6E68] text-[#FFFBF6] text-xs font-medium hover:bg-[#0A5652] disabled:opacity-60 whitespace-nowrap cursor-pointer"
                 >
                   {pickerSearching ? 'Buscando...' : 'Buscar'}
                 </button>
               </div>
               {pickerResults.length > 0 && (
-                <ul className="rounded-xl border border-[#E2DACB] bg-white divide-y divide-[#EFEAE0] overflow-hidden">
+                <ul className="rounded-xl border border-[#E8D9C8] bg-white divide-y divide-[#F8EFE4] overflow-hidden">
                   {pickerResults.map((place, i) => (
                     <li key={`${place.lat}-${place.lng}-${i}`}>
                       <button
                         type="button"
                         onClick={() => void handleConfirmManualSpot(place.lat, place.lng)}
-                        className="w-full text-left px-3 py-2 text-xs text-[#1E2B26] hover:bg-[#E3ECE6]/60 transition-colors cursor-pointer"
+                        className="w-full text-left px-3 py-2 text-xs text-[#26201D] hover:bg-[#E0F4F1]/60 transition-colors cursor-pointer"
                       >
                         {place.label}
                       </button>
@@ -1008,25 +1008,25 @@ export function PublicPetCard({
                 onPickLocation={(coords) => void handleConfirmManualSpot(coords.lat, coords.lng)}
                 heightClass="h-52"
               />
-              <p className="text-[11px] text-[#7C3508]/90">
+              <p className="text-[11px] text-[#8F2C20]/90">
                 Tocá exactamente la esquina o altura donde está {pet.name} para registrarla (±8 m) y enviársela al dueño.
               </p>
             </div>
           )}
 
           {pet.status === 'reunited' && activeSightings.length === 0 && (
-            <p className="mt-4 rounded-2xl bg-[#E3ECE6]/70 border border-[#C9D6CE] px-4 py-3 text-xs text-[#173F35]">
+            <p className="mt-4 rounded-2xl bg-[#E0F4F1]/70 border border-[#9FD5CC] px-4 py-3 text-xs text-[#0E6E68]">
               {pet.name} ya volvió a casa con su familia. Los eventos de avistamiento anteriores
               fueron retirados del mapa.
             </p>
           )}
 
           {activeSightings.length > 0 && (
-            <ul className="mt-4 divide-y divide-[#EFEAE0]">
+            <ul className="mt-4 divide-y divide-[#F8EFE4]">
               {activeSightings.slice(0, 4).map((s) => (
                 <li key={s.id} className="py-2.5 flex items-start justify-between gap-3 text-xs">
-                  <span className="text-[#1E2B26]">{s.zoneLabel}</span>
-                  <span className="text-[#55665E] whitespace-nowrap shrink-0">
+                  <span className="text-[#26201D]">{s.zoneLabel}</span>
+                  <span className="text-[#63564E] whitespace-nowrap shrink-0">
                     {formatRelativeDate(s.createdAt)}
                   </span>
                 </li>
@@ -1035,23 +1035,23 @@ export function PublicPetCard({
           )}
         </div>
 
-        <div className="lg:col-span-5 bg-[#EFEAE0] border border-[#E2DACB] rounded-[2rem] p-6">
-          <div className="flex items-center gap-2 text-[#173F35] mb-2">
-            <HeartHandshake className="w-5 h-5 text-[#5E8B76]" />
+        <div className="lg:col-span-5 bg-[#F8EFE4] border border-[#E8D9C8] rounded-[2rem] p-6">
+          <div className="flex items-center gap-2 text-[#0E6E68] mb-2">
+            <HeartHandshake className="w-5 h-5 text-[#14857C]" />
             <h3 className="font-display text-xl font-semibold">Dejar un aviso privado</h3>
           </div>
-          <p className="text-xs text-[#55665E] leading-relaxed mb-4">
+          <p className="text-xs text-[#63564E] leading-relaxed mb-4">
             Si podés contar cómo está {pet.name} o dónde la viste, este mensaje llegará
             únicamente a su propietario.
           </p>
 
           {noteSent ? (
-            <div className="rounded-2xl bg-white border border-[#C9D6CE] p-5 text-center">
-              <CheckCircle2 className="w-8 h-8 text-[#173F35] mx-auto mb-2" />
-              <p className="font-medium text-sm text-[#173F35] mb-1">
+            <div className="rounded-2xl bg-white border border-[#9FD5CC] p-5 text-center">
+              <CheckCircle2 className="w-8 h-8 text-[#0E6E68] mx-auto mb-2" />
+              <p className="font-medium text-sm text-[#0E6E68] mb-1">
                 ¡Mensaje enviado a su familia!
               </p>
-              <p className="text-xs text-[#55665E]">
+              <p className="text-xs text-[#63564E]">
                 Gracias por tomarte el tiempo de ayudar en HUELLITAS.
               </p>
             </div>
@@ -1063,7 +1063,7 @@ export function PublicPetCard({
                 value={finderName}
                 onChange={(e) => setFinderName(e.target.value)}
                 placeholder="Tu nombre (opcional)"
-                className="w-full h-11 px-4 rounded-xl border border-[#D4CBB9] bg-white text-sm text-[#1E2B26] focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
+                className="w-full h-11 px-4 rounded-xl border border-[#DCC7B0] bg-white text-sm text-[#26201D] focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/20"
               />
               <input
                 type="tel"
@@ -1071,7 +1071,7 @@ export function PublicPetCard({
                 value={finderPhone}
                 onChange={(e) => setFinderPhone(e.target.value)}
                 placeholder="Tu teléfono o WhatsApp (opcional)"
-                className="w-full h-11 px-4 rounded-xl border border-[#D4CBB9] bg-white text-sm text-[#1E2B26] focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
+                className="w-full h-11 px-4 rounded-xl border border-[#DCC7B0] bg-white text-sm text-[#26201D] focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/20"
               />
               <textarea
                 rows={3}
@@ -1079,9 +1079,9 @@ export function PublicPetCard({
                 value={finderMessage}
                 onChange={(e) => setFinderMessage(e.target.value)}
                 placeholder="Ej.: Está tranquila junto a la plaza, tiene agua."
-                className="w-full p-3.5 rounded-xl border border-[#D4CBB9] bg-white text-sm text-[#1E2B26] resize-none focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
+                className="w-full p-3.5 rounded-xl border border-[#DCC7B0] bg-white text-sm text-[#26201D] resize-none focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/20"
               />
-              <div className="flex items-center justify-between gap-2 text-[11px] text-[#55665E] px-1">
+              <div className="flex items-center justify-between gap-2 text-[11px] text-[#63564E] px-1">
                 <span>
                   {lastCoords
                     ? `Se adjunta tu ubicación exacta (±${lastCoords.accuracy} m).`
@@ -1092,7 +1092,7 @@ export function PublicPetCard({
                     type="button"
                     disabled={geoState === 'requesting'}
                     onClick={() => void runHighAccuracyCapture(pet)}
-                    className="font-medium text-[#173F35] hover:text-[#5E8B76] underline underline-offset-2 whitespace-nowrap cursor-pointer disabled:opacity-50"
+                    className="font-medium text-[#0E6E68] hover:text-[#14857C] underline underline-offset-2 whitespace-nowrap cursor-pointer disabled:opacity-50"
                   >
                     {geoState === 'requesting' ? 'Ubicando...' : 'Activar GPS'}
                   </button>
@@ -1101,7 +1101,7 @@ export function PublicPetCard({
               <button
                 type="submit"
                 disabled={sendingNote || !pet.alertsEnabled}
-                className="w-full h-11 rounded-xl bg-[#173F35] text-[#FAF8F4] text-sm font-medium hover:bg-[#102E26] disabled:opacity-55 transition-colors cursor-pointer"
+                className="w-full h-11 rounded-xl bg-[#0E6E68] text-[#FFFBF6] text-sm font-medium hover:bg-[#0A5652] disabled:opacity-55 transition-colors cursor-pointer"
               >
                 {sendingNote ? 'Enviando aviso...' : 'Enviar aviso privado al dueño'}
               </button>

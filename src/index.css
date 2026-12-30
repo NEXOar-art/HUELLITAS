@@ -2,17 +2,17 @@
 @import "leaflet/dist/leaflet.css";
 
 @theme {
-  --color-huellitas-bg: #FAF8F4;
-  --color-huellitas-beige: #EFEAE0;
-  --color-huellitas-sand: #E2DACB;
-  --color-huellitas-deep: #173F35;
-  --color-huellitas-deep-hover: #102E26;
-  --color-huellitas-soft: #5E8B76;
-  --color-huellitas-mist: #E3ECE6;
-  --color-huellitas-ink: #1E2B26;
-  --color-huellitas-muted: #55665E;
-  --color-huellitas-alert: #B45309;
-  --color-huellitas-alert-soft: #FEF3E2;
+  --color-huellitas-bg: #FFFBF6;
+  --color-huellitas-beige: #F8EFE4;
+  --color-huellitas-sand: #E8D9C8;
+  --color-huellitas-deep: #0E6E68;
+  --color-huellitas-deep-hover: #0A5652;
+  --color-huellitas-soft: #14857C;
+  --color-huellitas-mist: #E0F4F1;
+  --color-huellitas-ink: #26201D;
+  --color-huellitas-muted: #63564E;
+  --color-huellitas-alert: #D44A3A;
+  --color-huellitas-alert-soft: #FFF0EC;
 
   --font-display: "Fraunces", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
@@ -22,8 +22,8 @@
 @layer base {
   html {
     scroll-behavior: smooth;
-    background-color: #FAF8F4;
-    color: #1E2B26;
+    background-color: #FFFBF6;
+    color: #26201D;
     font-family: var(--font-sans);
   }
 
@@ -37,16 +37,29 @@
   }
 }
 
-/* Custom Leaflet polish matching HUELLITAS warm botanical palette */
+/* Custom Leaflet polish matching HUELLITAS logo palette (coral · gold · turquoise) */
 .leaflet-container {
   font-family: var(--font-sans) !important;
-  background-color: #EFEAE0 !important;
+  background-color: #F8EFE4 !important;
   z-index: 1;
 }
 
 .huellitas-pin {
   background: transparent;
   border: none;
+}
+
+.huellitas-logo-gradient {
+  background: linear-gradient(135deg, #F46B5C 0%, #F69447 36%, #F2C14E 68%, #1FA69B 100%);
+}
+
+.huellitas-coral-btn {
+  background: linear-gradient(135deg, #EC6050 0%, #D44A3A 100%);
+  box-shadow: 0 10px 26px -10px rgba(212, 74, 58, 0.58);
+}
+
+.huellitas-coral-btn:hover {
+  background: linear-gradient(135deg, #DE4F3F 0%, #B33628 100%);
 }
 
 @keyframes huellitas-radar-ping {
@@ -67,22 +80,22 @@
 @keyframes huellitas-beacon-blink {
   0%, 100% {
     opacity: 1;
-    box-shadow: 0 0 0 4px rgba(180, 83, 9, 0.34), 0 4px 14px rgba(154, 52, 18, 0.42);
+    box-shadow: 0 0 0 4px rgba(212, 74, 58, 0.36), 0 4px 14px rgba(179, 54, 40, 0.44);
   }
   50% {
-    opacity: 0.72;
-    box-shadow: 0 0 0 11px rgba(180, 83, 9, 0.12), 0 4px 18px rgba(154, 52, 18, 0.25);
+    opacity: 0.76;
+    box-shadow: 0 0 0 11px rgba(246, 148, 71, 0.16), 0 4px 18px rgba(179, 54, 40, 0.25);
   }
 }
 
 @keyframes huellitas-beacon-blink-green {
   0%, 100% {
     opacity: 1;
-    box-shadow: 0 0 0 4px rgba(94, 139, 118, 0.42);
+    box-shadow: 0 0 0 4px rgba(31, 166, 155, 0.42);
   }
   50% {
-    opacity: 0.65;
-    box-shadow: 0 0 0 12px rgba(94, 139, 118, 0.1);
+    opacity: 0.7;
+    box-shadow: 0 0 0 12px rgba(31, 166, 155, 0.12);
   }
 }
 
@@ -97,8 +110,8 @@
   position: absolute;
   inset: -4px;
   border-radius: 9999px;
-  border: 2.5px solid #B45309;
-  background: rgba(180, 83, 9, 0.18);
+  border: 2.5px solid #D44A3A;
+  background: rgba(244, 107, 92, 0.22);
   animation: huellitas-radar-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
   pointer-events: none;
 }
@@ -107,8 +120,8 @@
   position: absolute;
   inset: -6px;
   border-radius: 9999px;
-  border: 2.5px solid #173F35;
-  background: rgba(94, 139, 118, 0.22);
+  border: 2.5px solid #0E6E68;
+  background: rgba(31, 166, 155, 0.22);
   animation: huellitas-radar-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
   pointer-events: none;
 }

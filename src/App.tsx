@@ -13,7 +13,6 @@ import { FinderView } from './components/FinderView';
 import { Header } from './components/Header';
 import { LandingView } from './components/LandingView';
 import { OwnerDashboard } from './components/OwnerDashboard';
-import { PawMark } from './components/PawMark';
 import { OfflineIndicator } from './components/PWAInstallButton';
 import { PublicPetCard } from './components/PublicPetCard';
 import { ShareAppModal } from './components/ShareAppModal';
@@ -189,7 +188,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       <MotionConfig reducedMotion="user">
-        <div className="min-h-screen bg-[#FAF8F4] text-[#1E2B26] flex flex-col">
+        <div className="min-h-screen bg-[#FFFBF6] text-[#26201D] flex flex-col">
           <Header
             currentView={view}
             user={user}
@@ -285,16 +284,18 @@ export default function App() {
                   className="max-w-4xl mx-auto px-5 md:px-8 py-12 md:py-16 pb-24"
                 >
                   <div className="text-center mb-9">
-                    <div className="w-14 h-14 mx-auto rounded-2xl bg-[#173F35] text-[#FAF8F4] flex items-center justify-center mb-4">
-                      <PawMark className="w-7 h-7" />
-                    </div>
-                    <p className="text-xs font-medium text-[#5E8B76] mb-1.5">
+                    <img
+                      src="/pwa-192x192.png"
+                      alt="Logo de HUELLITAS"
+                      className="w-16 h-16 mx-auto rounded-2xl shadow-md mb-4 object-cover"
+                    />
+                    <p className="text-xs font-medium text-[#D44A3A] mb-1.5">
                       HUELLITAS · Collar detectado ({activePetCode})
                     </p>
-                    <h1 className="font-display text-3xl md:text-4xl font-semibold text-[#173F35] mb-2">
+                    <h1 className="font-display text-3xl md:text-4xl font-semibold text-[#0E6E68] mb-2">
                       ¿Cómo ingresás a este collar?
                     </h1>
-                    <p className="text-sm text-[#55665E] max-w-lg mx-auto">
+                    <p className="text-sm text-[#63564E] max-w-lg mx-auto">
                       Elegí tu opción para abrir automáticamente la ficha con los datos de
                       contacto o gestionar tu mascota.
                     </p>
@@ -304,21 +305,21 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setShowNfcGate(false)}
-                      className="group text-left rounded-[2rem] bg-[#173F35] text-[#FAF8F4] p-7 md:p-8 border border-[#102E26] hover:-translate-y-1 transition-transform cursor-pointer flex flex-col justify-between min-h-[240px]"
+                      className="group text-left rounded-[2rem] bg-[#0E6E68] text-[#FFFBF6] p-7 md:p-8 border border-[#0A5652] hover:-translate-y-1 transition-transform cursor-pointer flex flex-col justify-between min-h-[240px]"
                     >
                       <div>
-                        <div className="w-11 h-11 rounded-2xl bg-[#FAF8F4]/12 flex items-center justify-center mb-5">
-                          <SmartphoneNfc className="w-5 h-5 text-[#D5E3DA]" />
+                        <div className="w-11 h-11 rounded-2xl bg-[#FFFBF6]/12 flex items-center justify-center mb-5">
+                          <SmartphoneNfc className="w-5 h-5 text-[#BCE6DF]" />
                         </div>
                         <h2 className="font-display text-2xl font-semibold mb-2">
                           Te Encontré
                         </h2>
-                        <p className="text-sm text-[#FAF8F4]/85 leading-relaxed">
+                        <p className="text-sm text-[#FFFBF6]/85 leading-relaxed">
                           Abrí la ficha de la mascota para contactar a su familia y habilitar el
                           GPS y fijar el evento en el mapa.
                         </p>
                       </div>
-                      <span className="mt-6 inline-flex items-center gap-2 text-sm font-medium text-[#D5E3DA]">
+                      <span className="mt-6 inline-flex items-center gap-2 text-sm font-medium text-[#BCE6DF]">
                         <span>Ver ficha de {activePetCode}</span>
                         <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                       </span>
@@ -327,21 +328,21 @@ export default function App() {
                     <button
                       type="button"
                       onClick={handleEnterOwner}
-                      className="group text-left rounded-[2rem] bg-[#EFEAE0] text-[#173F35] p-7 md:p-8 border border-[#E2DACB] hover:-translate-y-1 transition-transform cursor-pointer flex flex-col justify-between min-h-[240px]"
+                      className="group text-left rounded-[2rem] bg-[#F8EFE4] text-[#0E6E68] p-7 md:p-8 border border-[#E8D9C8] hover:-translate-y-1 transition-transform cursor-pointer flex flex-col justify-between min-h-[240px]"
                     >
                       <div>
-                        <div className="w-11 h-11 rounded-2xl bg-[#173F35]/10 text-[#173F35] flex items-center justify-center mb-5">
+                        <div className="w-11 h-11 rounded-2xl bg-[#0E6E68]/10 text-[#0E6E68] flex items-center justify-center mb-5">
                           <ShieldCheck className="w-5 h-5" />
                         </div>
                         <h2 className="font-display text-2xl font-semibold mb-2">
                           Soy Dueño
                         </h2>
-                        <p className="text-sm text-[#55665E] leading-relaxed">
+                        <p className="text-sm text-[#63564E] leading-relaxed">
                           Entrá a tu panel privado para ver el mapa exacto, actualizar los datos o
                           marcar que tu mascota llegó a casa.
                         </p>
                       </div>
-                      <span className="mt-6 inline-flex items-center gap-2 text-sm font-medium text-[#173F35]">
+                      <span className="mt-6 inline-flex items-center gap-2 text-sm font-medium text-[#0E6E68]">
                         <span>Ir a mi panel</span>
                         <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                       </span>
@@ -352,7 +353,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => navigateTo('finder')}
-                      className="text-xs text-[#55665E] hover:text-[#173F35] underline underline-offset-4 cursor-pointer"
+                      className="text-xs text-[#63564E] hover:text-[#0E6E68] underline underline-offset-4 cursor-pointer"
                     >
                       Ingresar otro código del collar
                     </button>

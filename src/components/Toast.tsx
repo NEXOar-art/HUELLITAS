@@ -28,10 +28,10 @@ export function ToastContainer({ toasts, onDismiss }: ToastContainerProps) {
               : Info;
           const colors =
             toast.tone === 'success'
-              ? 'bg-[#173F35] text-[#FAF8F4] border-[#102E26]'
+              ? 'bg-[#0E6E68] text-[#FFFBF6] border-[#0A5652]'
               : toast.tone === 'warning'
-              ? 'bg-[#FEF3E2] text-[#7C3508] border-[#E7C28D]'
-              : 'bg-white text-[#1E2B26] border-[#E2DACB]';
+              ? 'bg-[#FFF0EC] text-[#8F2C20] border-[#F4B8AE]'
+              : 'bg-white text-[#26201D] border-[#E8D9C8]';
 
           return (
             <motion.div

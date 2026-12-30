@@ -36,8 +36,8 @@ export default defineConfig(({ command }) => {
           short_name: 'HUELLITAS',
           description:
             'Plataforma para identificación y recuperación de mascotas perdidas mediante NFC, códigos QR, geolocalización y mapas interactivos.',
-          theme_color: '#173F35',
-          background_color: '#FAF8F4',
+          theme_color: '#0E6E68',
+          background_color: '#FFFBF6',
           display: 'standalone',
           start_url: basePath,
           scope: basePath,

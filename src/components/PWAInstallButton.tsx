@@ -15,7 +15,7 @@ export function PWAInstallButton({ compact = false }: { compact?: boolean }) {
       <button
         type="button"
         onClick={() => void install()}
-        className={`inline-flex items-center justify-center gap-2 rounded-xl border border-[#C9D6CE] bg-[#E3ECE6] text-[#173F35] hover:bg-[#D5E3DA] transition-colors font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+        className={`inline-flex items-center justify-center gap-2 rounded-xl border border-[#9FD5CC] bg-[#E0F4F1] text-[#0E6E68] hover:bg-[#BCE6DF] transition-colors font-medium whitespace-nowrap shrink-0 cursor-pointer ${
           compact ? 'px-3 py-1.5 text-xs' : 'px-4 py-2.5 text-sm'
         }`}
       >
@@ -31,7 +31,7 @@ export function PWAInstallButton({ compact = false }: { compact?: boolean }) {
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className={`inline-flex items-center justify-center gap-2 rounded-xl border border-[#E2DACB] bg-white text-[#173F35] hover:bg-[#EFEAE0] transition-colors font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+          className={`inline-flex items-center justify-center gap-2 rounded-xl border border-[#E8D9C8] bg-white text-[#0E6E68] hover:bg-[#F8EFE4] transition-colors font-medium whitespace-nowrap shrink-0 cursor-pointer ${
             compact ? 'px-3 py-1.5 text-xs' : 'px-4 py-2.5 text-sm'
           }`}
         >
@@ -53,22 +53,22 @@ export function PWAInstallButton({ compact = false }: { compact?: boolean }) {
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.94, y: 12 }}
                 onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-sm rounded-3xl bg-[#FAF8F4] border border-[#E2DACB] p-6 shadow-xl"
+                className="w-full max-w-sm rounded-3xl bg-[#FFFBF6] border border-[#E8D9C8] p-6 shadow-xl"
               >
                 <div className="flex items-start justify-between gap-4 mb-3">
-                  <h3 className="font-display text-xl font-semibold text-[#173F35]">
+                  <h3 className="font-display text-xl font-semibold text-[#0E6E68]">
                     Instalar HUELLITAS en iOS
                   </h3>
                   <button
                     type="button"
                     onClick={() => setShowIOSGuide(false)}
                     aria-label="Cerrar"
-                    className="p-1 text-[#55665E] hover:text-[#173F35] cursor-pointer"
+                    className="p-1 text-[#63564E] hover:text-[#0E6E68] cursor-pointer"
                   >
                     <X className="w-5 h-5" />
                   </button>
                 </div>
-                <ol className="space-y-3 text-sm text-[#1E2B26] leading-relaxed mb-6">
+                <ol className="space-y-3 text-sm text-[#26201D] leading-relaxed mb-6">
                   <li>1. Tocá el botón <strong>Compartir</strong> en la barra de Safari.</li>
                   <li>2. Deslizá y elegí <strong>Agregar a inicio</strong>.</li>
                   <li>3. Confirmá para abrir <strong>HUELLITAS</strong> como app instalada.</li>
@@ -76,7 +76,7 @@ export function PWAInstallButton({ compact = false }: { compact?: boolean }) {
                 <button
                   type="button"
                   onClick={() => setShowIOSGuide(false)}
-                  className="w-full py-2.5 rounded-xl bg-[#173F35] text-white text-sm font-medium hover:bg-[#102E26] transition-colors cursor-pointer"
+                  className="w-full py-2.5 rounded-xl bg-[#0E6E68] text-white text-sm font-medium hover:bg-[#0A5652] transition-colors cursor-pointer"
                 >
                   Entendido
                 </button>
@@ -101,7 +101,7 @@ export function OfflineIndicator() {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 16 }}
-          className="fixed bottom-20 md:bottom-5 left-4 z-50 flex items-center gap-2 rounded-xl bg-[#B45309] text-white px-3.5 py-2 text-xs font-medium shadow-lg"
+          className="fixed bottom-20 md:bottom-5 left-4 z-50 flex items-center gap-2 rounded-xl bg-[#D44A3A] text-white px-3.5 py-2 text-xs font-medium shadow-lg"
         >
           <WifiOff className="w-3.5 h-3.5 shrink-0" />
           <span>Sin conexión — mostrando datos guardados</span>

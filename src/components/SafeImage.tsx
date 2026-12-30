@@ -48,13 +48,13 @@ export function SafeImage({
   if (!resolvedSrc || failed) {
     return (
       <div
-        className={`flex flex-col items-center justify-center bg-gradient-to-br from-[#E3ECE6] via-[#EFEAE0] to-[#E2DACB] text-[#173F35]/70 ${className}`}
+        className={`flex flex-col items-center justify-center bg-gradient-to-br from-[#E0F4F1] via-[#F8EFE4] to-[#E8D9C8] text-[#0E6E68]/70 ${className}`}
         role="img"
         aria-label={alt}
       >
         <PawMark className="w-10 h-10 mb-2 opacity-60" />
         {fallbackLabel && (
-          <span className="text-xs font-medium text-[#55665E] px-3 text-center truncate max-w-full">
+          <span className="text-xs font-medium text-[#63564E] px-3 text-center truncate max-w-full">
             {fallbackLabel}
           </span>
         )}

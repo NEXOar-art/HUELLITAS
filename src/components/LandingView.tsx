@@ -1,18 +1,26 @@
+import { useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
   ArrowRight,
   Lock,
   MapPin,
   QrCode,
+  Radio,
   Search,
   Share2,
   ShieldCheck,
   SmartphoneNfc,
+  Sparkles,
 } from 'lucide-react';
 import { AppView } from '../types';
+import { Huellitas3DScene } from './Huellitas3DScene';
 import { AmbientPawTrail, PawMark } from './PawMark';
 import { PWAInstallButton } from './PWAInstallButton';
 import { SafeImage } from './SafeImage';
+
+gsap.registerPlugin(ScrollTrigger);
 
 interface LandingViewProps {
   isSignedIn: boolean;
@@ -23,8 +31,6 @@ interface LandingViewProps {
   onNavigate: (view: AppView) => void;
 }
 
-const EASE_OUT = [0.16, 1, 0.3, 1] as const;
-
 export function LandingView({
   isSignedIn,
   onEnterOwner,
@@ -33,53 +39,92 @@ export function LandingView({
   onOpenShare,
   onNavigate,
 }: LandingViewProps) {
+  const rootRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const ctx = gsap.context(() => {
+      gsap.from('.gsap-hero', {
+        y: 26,
+        opacity: 0,
+        duration: 0.78,
+        stagger: 0.09,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+      });
+
+      gsap.utils.toArray<HTMLElement>('.gsap-reveal').forEach((el) => {
+        gsap.from(el, {
+          y: 30,
+          opacity: 0,
+          duration: 0.72,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+          scrollTrigger: {
+            trigger: el,
+            start: 'top 86%',
+            once: true,
+          },
+        });
+      });
+    }, root);
+
+    return () => ctx.revert();
+  }, []);
+
   return (
-    <div className="relative overflow-hidden">
+    <div ref={rootRef} className="relative overflow-hidden">
       <AmbientPawTrail />
+
+      {/* Subtle warm logo-palette wash behind hero preserving clean cream space */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-24 -right-24 w-[520px] h-[520px] rounded-full bg-[radial-gradient(circle,rgba(244,107,92,0.14)_0%,rgba(246,148,71,0.10)_38%,rgba(31,166,155,0.06)_68%,transparent_80%)]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-[260px] -left-28 w-[420px] h-[420px] rounded-full bg-[radial-gradient(circle,rgba(31,166,155,0.11)_0%,rgba(242,193,78,0.08)_48%,transparent_76%)]"
+      />
 
       {/* HERO SECTION */}
       <section className="relative max-w-7xl mx-auto px-5 md:px-8 pt-10 md:pt-16 pb-14 md:pb-20">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
           {/* Left Copy Column */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.65, ease: EASE_OUT }}
-            className="lg:col-span-6 flex flex-col justify-center"
-          >
-            <p className="text-xs font-medium tracking-wide text-[#5E8B76] mb-3">
-              Identificación NFC · Códigos QR · Geolocalización
+          <div className="lg:col-span-6 flex flex-col justify-center">
+            <p className="gsap-hero text-xs font-semibold tracking-wide text-[#D44A3A] mb-3">
+              Identificación NFC · Códigos QR · Geolocalización ±60 m
             </p>
 
-            <h1 className="font-display text-[clamp(2.5rem,5vw,4rem)] font-semibold tracking-tight leading-[1.06] text-[#173F35] flex items-center gap-3 mb-3">
+            <h1 className="gsap-hero font-display text-[clamp(2.5rem,5vw,4rem)] font-semibold tracking-tight leading-[1.06] text-[#0E6E68] flex items-center gap-3.5 mb-3">
+              <img
+                src="/pwa-192x192.png"
+                alt="Logo HUELLITAS"
+                className="w-12 h-12 md:w-14 md:h-14 rounded-2xl shadow-md object-cover shrink-0"
+              />
               <span>HUELLITAS</span>
-              <motion.span
-                animate={{ rotate: [-6, 8, -4, 0] }}
-                transition={{ duration: 1.6, delay: 0.4, ease: 'easeInOut' }}
-                className="inline-flex text-[#5E8B76]"
-              >
-                <PawMark className="w-10 h-10 md:w-12 md:h-12" />
-              </motion.span>
             </h1>
 
-            <p className="font-display text-xl md:text-2xl text-[#1E2B26]/90 mb-5">
+            <p className="gsap-hero font-display text-xl md:text-2xl text-[#26201D]/90 mb-5">
               Cada huella merece volver a casa.
             </p>
 
-            <p className="text-[15px] md:text-base text-[#55665E] leading-relaxed max-w-xl mb-8">
+            <p className="gsap-hero text-[15px] md:text-base text-[#63564E] leading-relaxed max-w-xl mb-8">
               Conectamos mascotas perdidas con las personas que pueden ayudarlas a regresar a
-              casa. Gracias a la tecnología NFC, los códigos QR y la geolocalización, encontrar
-              a su familia puede ser más sencillo.
+              casa. Gracias a la tecnología NFC, los códigos QR y la geolocalización de alta
+              precisión, encontrar a su familia es simple y seguro.
             </p>
 
             {/* Primary Hero Actions */}
-            <div className="flex flex-wrap items-center gap-3 mb-5">
+            <div className="gsap-hero flex flex-wrap items-center gap-3 mb-5">
               <motion.button
                 type="button"
-                whileHover={{ y: -2, scale: 1.01 }}
+                whileHover={{ y: -2, scale: 1.015 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={onEnterOwner}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-[#173F35] text-[#FAF8F4] text-sm font-medium hover:bg-[#102E26] transition-colors shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+                className="huellitas-coral-btn inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl text-[#FFFBF6] text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <span>Registrar mi mascota</span>
                 <ArrowRight className="w-4 h-4" />
@@ -90,7 +135,7 @@ export function LandingView({
                 whileHover={{ y: -2, scale: 1.01 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={onEnterFinder}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-[#E3ECE6] text-[#173F35] text-sm font-medium hover:bg-[#D5E3DA] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-[#E0F4F1] text-[#0E6E68] text-sm font-semibold hover:bg-[#BCE6DF] border border-[#9FD5CC]/60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Search className="w-4 h-4" />
                 <span>Encontré una mascota</span>
@@ -100,179 +145,230 @@ export function LandingView({
                 <button
                   type="button"
                   onClick={onOpenAuth}
-                  className="inline-flex items-center justify-center px-5 py-3.5 rounded-2xl border border-[#E2DACB] bg-white text-[#1E2B26] text-sm font-medium hover:bg-[#EFEAE0] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center justify-center px-5 py-3.5 rounded-2xl border border-[#E8D9C8] bg-white text-[#26201D] text-sm font-medium hover:bg-[#F8EFE4] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Iniciar sesión
                 </button>
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="gsap-hero flex flex-wrap items-center gap-3 pt-1">
               <PWAInstallButton compact />
               <button
                 type="button"
                 onClick={onOpenShare}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[#E2DACB] bg-white/90 text-[#173F35] text-xs font-medium hover:bg-[#EFEAE0] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[#E8D9C8] bg-white/90 text-[#0E6E68] text-xs font-medium hover:bg-[#F8EFE4] transition-colors cursor-pointer"
               >
-                <Share2 className="w-3.5 h-3.5" />
+                <Share2 className="w-3.5 h-3.5 text-[#D44A3A]" />
                 <span>Compartir app y QR</span>
               </button>
             </div>
-          </motion.div>
+          </div>
 
           {/* Right Hero Photography */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 16 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.12, ease: EASE_OUT }}
-            className="lg:col-span-6 relative flex"
-          >
-            <div className="group relative w-full rounded-[2rem] overflow-hidden border border-[#E2DACB] bg-[#EFEAE0] min-h-[300px] lg:min-h-[420px]">
+          <div className="gsap-hero lg:col-span-6 relative flex">
+            <div className="group relative w-full rounded-[2rem] overflow-hidden border border-[#E8D9C8] bg-[#F8EFE4] min-h-[300px] lg:min-h-[430px] shadow-[0_24px_60px_-28px_rgba(38,32,29,0.28)]">
               <SafeImage
                 src="/src/assets/images/hero_huellitas_pet_1798487640443.jpg"
-                alt="Perro Golden Retriever con collar verde profundo y medalla inteligente de HUELLITAS"
+                alt="Perro Golden Retriever con collar y medalla inteligente de HUELLITAS"
                 className="w-full h-full object-cover lg:absolute lg:inset-0 huellitas-img-kenburns group-hover:scale-105 transition-transform duration-700"
                 fallbackLabel="HUELLITAS"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#102E26]/65 via-transparent to-transparent" />
-              <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-4 text-[#FAF8F4]">
+              <div className="absolute inset-0 bg-gradient-to-t from-[#0A5652]/70 via-[#26201D]/10 to-transparent" />
+              <div className="absolute top-0 left-0 right-0 h-1.5 huellitas-logo-gradient" />
+              <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-4 text-[#FFFBF6]">
                 <div>
                   <p className="font-display text-lg font-medium">
                     Collar inteligente NFC y QR
                   </p>
-                  <p className="text-xs text-[#FAF8F4]/85">
+                  <p className="text-xs text-[#FFFBF6]/90">
                     Un solo acercamiento abre la ficha y registra el avistamiento con permiso.
                   </p>
                 </div>
-                <div className="hidden sm:flex w-11 h-11 rounded-2xl bg-[#FAF8F4]/20 backdrop-blur-md items-center justify-center shrink-0 huellitas-float">
+                <div className="hidden sm:flex w-11 h-11 rounded-2xl bg-[#FFFBF6]/20 backdrop-blur-md items-center justify-center shrink-0 huellitas-float">
                   <SmartphoneNfc className="w-5 h-5" />
                 </div>
               </div>
             </div>
-          </motion.div>
+          </div>
         </div>
       </section>
 
       {/* DUAL-ENTRY PORTAL: SOY DUEÑO vs TE ENCONTRÉ */}
       <section className="max-w-7xl mx-auto px-5 md:px-8 pb-20">
-        <motion.div
-          initial={{ opacity: 0, y: 18 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.25 }}
-          transition={{ duration: 0.55, ease: EASE_OUT }}
-          className="mb-8"
-        >
-          <p className="text-xs font-medium text-[#5E8B76] mb-1.5">Dos ingresos pensados para cada momento</p>
-          <h2 className="font-display text-3xl md:text-4xl font-semibold text-[#173F35]">
+        <div className="gsap-reveal mb-8">
+          <p className="text-xs font-semibold text-[#D44A3A] mb-1.5">
+            Dos ingresos pensados para cada momento
+          </p>
+          <h2 className="font-display text-3xl md:text-4xl font-semibold text-[#0E6E68]">
             Elegí cómo querés usar HUELLITAS
           </h2>
-        </motion.div>
+        </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* ENTRY 1: SOY DUEÑO */}
           <motion.button
             type="button"
             onClick={onEnterOwner}
-            initial={{ opacity: 0, x: -20 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true, amount: 0.25 }}
             whileHover={{ y: -6 }}
             whileTap={{ scale: 0.99 }}
-            transition={{ duration: 0.5, ease: EASE_OUT }}
-            className="group text-left rounded-[2rem] bg-[#173F35] text-[#FAF8F4] p-7 md:p-9 border border-[#102E26] overflow-hidden relative flex flex-col justify-between min-h-[340px] cursor-pointer"
+            className="gsap-reveal group text-left rounded-[2rem] bg-[#0E6E68] text-[#FFFBF6] p-7 md:p-9 border border-[#0A5652] overflow-hidden relative flex flex-col justify-between min-h-[340px] shadow-[0_18px_45px_-22px_rgba(14,110,104,0.55)] cursor-pointer"
           >
             <div className="relative z-10">
-              <div className="w-12 h-12 rounded-2xl bg-[#FAF8F4]/12 flex items-center justify-center mb-6 group-hover:scale-105 transition-transform">
-                <ShieldCheck className="w-6 h-6 text-[#D5E3DA]" />
+              <div className="w-12 h-12 rounded-2xl bg-[#FFFBF6]/14 flex items-center justify-center mb-6 group-hover:scale-105 transition-transform">
+                <ShieldCheck className="w-6 h-6 text-[#F2C14E]" />
               </div>
-              <p className="text-xs text-[#D5E3DA] mb-2">Ingreso para propietarios</p>
+              <p className="text-xs font-medium text-[#BCE6DF] mb-2">Ingreso para propietarios</p>
               <h3 className="font-display text-3xl font-semibold mb-3">
                 Soy Dueño
               </h3>
-              <p className="text-sm text-[#FAF8F4]/82 leading-relaxed max-w-md mb-6">
+              <p className="text-sm text-[#FFFBF6]/85 leading-relaxed max-w-md mb-6">
                 Registrá tus mascotas, subí sus fotografías, generá su código único, grabá la
                 etiqueta NFC, descargá el código QR y consultá el mapa privado exacto de cada
                 avistamiento.
               </p>
-              <ul className="space-y-2 text-xs text-[#D5E3DA] mb-8">
+              <ul className="space-y-2 text-xs text-[#E0F4F1] mb-8">
                 <li>· Fichas médicas, cuidados y privacidad de contacto</li>
                 <li>· Activación y pausa instantánea de avisos automáticos</li>
                 <li>· Historial privado con ubicación GPS exacta</li>
               </ul>
             </div>
 
-            <div className="relative z-10 flex items-center gap-2 text-sm font-medium text-[#FAF8F4]">
+            <div className="relative z-10 flex items-center gap-2 text-sm font-semibold text-[#FFF0EC]">
               <span>Entrar al panel del propietario</span>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-1.5 transition-transform" />
+              <ArrowRight className="w-4 h-4 text-[#F2C14E] group-hover:translate-x-1.5 transition-transform" />
             </div>
 
-            <motion.div
+            <div
               aria-hidden="true"
-              className="pointer-events-none absolute -right-10 -bottom-10 text-[#FAF8F4]/[0.05] group-hover:rotate-12 group-hover:scale-110 transition-transform duration-500"
+              className="pointer-events-none absolute -right-10 -bottom-10 text-[#FFFBF6]/[0.06] group-hover:rotate-12 group-hover:scale-110 transition-transform duration-500"
             >
               <PawMark className="w-56 h-56" />
-            </motion.div>
+            </div>
           </motion.button>
 
           {/* ENTRY 2: TE ENCONTRÉ */}
           <motion.button
             type="button"
             onClick={onEnterFinder}
-            initial={{ opacity: 0, x: 20 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true, amount: 0.25 }}
             whileHover={{ y: -6 }}
             whileTap={{ scale: 0.99 }}
-            transition={{ duration: 0.5, ease: EASE_OUT }}
-            className="group text-left rounded-[2rem] bg-[#EFEAE0] text-[#1E2B26] p-7 md:p-9 border border-[#E2DACB] overflow-hidden relative flex flex-col justify-between min-h-[340px] cursor-pointer"
+            className="gsap-reveal group text-left rounded-[2rem] bg-[#F8EFE4] text-[#26201D] p-7 md:p-9 border border-[#E8D9C8] overflow-hidden relative flex flex-col justify-between min-h-[340px] cursor-pointer"
           >
             <div className="relative z-10">
-              <div className="w-12 h-12 rounded-2xl bg-[#173F35]/10 text-[#173F35] flex items-center justify-center mb-6 group-hover:scale-105 transition-transform">
+              <div className="w-12 h-12 rounded-2xl bg-[#FFF0EC] text-[#D44A3A] flex items-center justify-center mb-6 group-hover:scale-105 transition-transform">
                 <SmartphoneNfc className="w-6 h-6" />
               </div>
-              <p className="text-xs text-[#5E8B76] mb-2">Ingreso solidario sin registro</p>
-              <h3 className="font-display text-3xl font-semibold text-[#173F35] mb-3">
+              <p className="text-xs font-medium text-[#D44A3A] mb-2">Ingreso solidario sin registro</p>
+              <h3 className="font-display text-3xl font-semibold text-[#0E6E68] mb-3">
                 Te Encontré
               </h3>
-              <p className="text-sm text-[#55665E] leading-relaxed max-w-md mb-6">
+              <p className="text-sm text-[#63564E] leading-relaxed max-w-md mb-6">
                 ¿Encontraste una mascota con collar HUELLITAS? Escaneá su etiqueta NFC, ingresá
                 su código único o explorá las alertas activas para avisar a su familia en
                 segundos.
               </p>
-              <ul className="space-y-2 text-xs text-[#55665E] mb-8">
+              <ul className="space-y-2 text-xs text-[#63564E] mb-8">
                 <li>· Registro automático del avistamiento al aceptar GPS</li>
                 <li>· Cuidados especiales, alergias y contacto directo</li>
                 <li>· Sin necesidad de crear cuenta para ayudar</li>
               </ul>
             </div>
 
-            <div className="relative z-10 flex items-center gap-2 text-sm font-medium text-[#173F35]">
+            <div className="relative z-10 flex items-center gap-2 text-sm font-semibold text-[#0E6E68]">
               <span>Ayudar a una mascota ahora</span>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-1.5 transition-transform" />
+              <ArrowRight className="w-4 h-4 text-[#D44A3A] group-hover:translate-x-1.5 transition-transform" />
             </div>
 
-            <motion.div
+            <div
               aria-hidden="true"
-              className="pointer-events-none absolute -right-10 -bottom-10 text-[#173F35]/[0.06] group-hover:-rotate-12 group-hover:scale-110 transition-transform duration-500"
+              className="pointer-events-none absolute -right-10 -bottom-10 text-[#D44A3A]/[0.06] group-hover:-rotate-12 group-hover:scale-110 transition-transform duration-500"
             >
               <PawMark className="w-56 h-56" />
-            </motion.div>
+            </div>
           </motion.button>
+        </div>
+      </section>
+
+      {/* INTERACTIVE 3D SMART MEDALLION (THREE.JS) */}
+      <section className="max-w-7xl mx-auto px-5 md:px-8 pb-20">
+        <div className="gsap-reveal grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+          <div className="lg:col-span-6 order-2 lg:order-1">
+            <Huellitas3DScene />
+          </div>
+          <div className="lg:col-span-6 order-1 lg:order-2">
+            <p className="text-xs font-semibold text-[#D44A3A] mb-2">
+              Tecnología pensada para durar y emocionar
+            </p>
+            <h2 className="font-display text-3xl md:text-4xl font-semibold text-[#0E6E68] leading-tight mb-4">
+              Conocé la medalla inteligente en 3D
+            </h2>
+            <p className="text-sm md:text-[15px] text-[#63564E] leading-relaxed mb-6">
+              Girala con el dedo o el mouse y probá sus acabados oficiales. Cada collar combina
+              un diseño cálido e inconfundible con precisión técnica para que el reencuentro sea
+              cuestión de minutos.
+            </p>
+            <div className="space-y-4 mb-8">
+              <div className="flex items-start gap-3.5">
+                <div className="w-9 h-9 rounded-xl bg-[#FFF0EC] text-[#D44A3A] flex items-center justify-center shrink-0">
+                  <Sparkles className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-[#26201D]">Lectura NFC y QR instantánea</h3>
+                  <p className="text-xs text-[#63564E] leading-relaxed">
+                    Sin apps extra: cualquier celular abre la ficha protegida en un segundo.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-start gap-3.5">
+                <div className="w-9 h-9 rounded-xl bg-[#E0F4F1] text-[#0E6E68] flex items-center justify-center shrink-0">
+                  <Radio className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-[#26201D]">GPS filtrado de ±60 metros</h3>
+                  <p className="text-xs text-[#63564E] leading-relaxed">
+                    Filtro Kalman y dirección exacta en calle para ubicar a tu perro o gato rápido.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-start gap-3.5">
+                <div className="w-9 h-9 rounded-xl bg-[#F8EFE4] text-[#D44A3A] flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-[#26201D]">Privacidad familiar blindada</h3>
+                  <p className="text-xs text-[#63564E] leading-relaxed">
+                    En público solo se ve la zona aproximada; la dirección y punto exacto son solo tuyos.
+                  </p>
+                </div>
+              </div>
+            </div>
+            <motion.button
+              type="button"
+              whileHover={{ y: -2, scale: 1.015 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={onEnterOwner}
+              className="huellitas-coral-btn inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl text-[#FFFBF6] text-sm font-semibold cursor-pointer"
+            >
+              <span>Proteger a mi mascota ahora</span>
+              <ArrowRight className="w-4 h-4" />
+            </motion.button>
+          </div>
         </div>
       </section>
 
       {/* HOW IT WORKS */}
       <section
         id="como-funciona"
-        className="bg-[#EFEAE0]/60 border-y border-[#E2DACB] py-16 md:py-24"
+        className="bg-[#F8EFE4]/60 border-y border-[#E8D9C8] py-16 md:py-24"
       >
         <div className="max-w-7xl mx-auto px-5 md:px-8">
-          <div className="max-w-2xl mb-12">
-            <p className="text-xs font-medium text-[#5E8B76] mb-1.5">Cómo funciona</p>
-            <h2 className="font-display text-3xl md:text-4xl font-semibold text-[#173F35] mb-3">
+          <div className="gsap-reveal max-w-2xl mb-12">
+            <p className="text-xs font-semibold text-[#D44A3A] mb-1.5">Cómo funciona</p>
+            <h2 className="font-display text-3xl md:text-4xl font-semibold text-[#0E6E68] mb-3">
               De un simple escaneo al abrazo en casa
             </h2>
-            <p className="text-sm md:text-base text-[#55665E] leading-relaxed">
+            <p className="text-sm md:text-base text-[#63564E] leading-relaxed">
               Diseñamos cada paso para que ayudar a una mascota perdida sea inmediato, cálido y
               totalmente respetuoso de la privacidad.
             </p>
@@ -283,45 +379,44 @@ export function LandingView({
               {
                 num: '01.',
                 icon: QrCode,
+                accentBg: 'bg-[#FFF0EC] text-[#D44A3A]',
                 title: 'Identificación única NFC y QR',
                 desc: 'Cada mascota recibe un código irrepetible y una URL pública lista para grabar en su collar NFC o imprimir como código QR.',
               },
               {
                 num: '02.',
                 icon: MapPin,
+                accentBg: 'bg-[#E0F4F1] text-[#0E6E68]',
                 title: 'Aviso con permiso de ubicación',
                 desc: 'Al escanear el collar se abre «¡Gracias por ayudar a esta mascota!» y el navegador solicita permiso GPS para registrar el avistamiento automáticamente.',
               },
               {
                 num: '03.',
                 icon: Lock,
+                accentBg: 'bg-[#F8EFE4] text-[#0E6E68]',
                 title: 'Mapa público protegido y mapa privado exacto',
                 desc: 'La vista pública solo muestra una zona aproximada. El propietario recibe la ubicación exacta, la precisión GPS y el historial completo.',
               },
-            ].map((step, i) => {
+            ].map((step) => {
               const Icon = step.icon;
               return (
-                <motion.div
+                <div
                   key={step.num}
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.2 }}
-                  transition={{ duration: 0.5, delay: i * 0.1, ease: EASE_OUT }}
-                  className="bg-[#FAF8F4] border border-[#E2DACB] rounded-3xl p-7"
+                  className="gsap-reveal bg-[#FFFBF6] border border-[#E8D9C8] rounded-3xl p-7 hover:border-[#F4B8AE] transition-colors"
                 >
                   <div className="flex items-center justify-between mb-6">
-                    <span className="font-mono text-xs text-[#5E8B76] tabular-nums">
+                    <span className="font-mono text-xs font-medium text-[#D44A3A] tabular-nums">
                       {step.num}
                     </span>
-                    <div className="w-10 h-10 rounded-2xl bg-[#E3ECE6] text-[#173F35] flex items-center justify-center">
+                    <div className={`w-10 h-10 rounded-2xl flex items-center justify-center ${step.accentBg}`}>
                       <Icon className="w-5 h-5" />
                     </div>
                   </div>
-                  <h3 className="font-display text-xl font-semibold text-[#173F35] mb-2.5">
+                  <h3 className="font-display text-xl font-semibold text-[#0E6E68] mb-2.5">
                     {step.title}
                   </h3>
-                  <p className="text-sm text-[#55665E] leading-relaxed">{step.desc}</p>
-                </motion.div>
+                  <p className="text-sm text-[#63564E] leading-relaxed">{step.desc}</p>
+                </div>
               );
             })}
           </div>
@@ -332,12 +427,8 @@ export function LandingView({
       <section className="max-w-7xl mx-auto px-5 md:px-8 py-16 md:py-24">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.25 }}
-            transition={{ duration: 0.6, ease: EASE_OUT }}
             whileHover={{ y: -5 }}
-            className="group rounded-3xl overflow-hidden border border-[#E2DACB] bg-white flex flex-col"
+            className="gsap-reveal group rounded-3xl overflow-hidden border border-[#E8D9C8] bg-white flex flex-col"
           >
             <div className="aspect-[4/3] overflow-hidden">
               <SafeImage
@@ -348,10 +439,10 @@ export function LandingView({
             </div>
             <div className="p-6 md:p-7 flex-1 flex flex-col justify-between">
               <div>
-                <h3 className="font-display text-xl font-semibold text-[#173F35] mb-2">
+                <h3 className="font-display text-xl font-semibold text-[#0E6E68] mb-2">
                   Ayudar sin complicaciones
                 </h3>
-                <p className="text-sm text-[#55665E] leading-relaxed">
+                <p className="text-sm text-[#63564E] leading-relaxed">
                   Al abrir la ficha pública NFC aparecen al instante la fotografía, los
                   cuidados necesarios y el contacto autorizado por su familia.
                 </p>
@@ -359,7 +450,7 @@ export function LandingView({
               <button
                 type="button"
                 onClick={onEnterFinder}
-                className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-[#173F35] hover:text-[#5E8B76] transition-colors cursor-pointer"
+                className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-[#D44A3A] hover:text-[#B33628] transition-colors cursor-pointer"
               >
                 <span>Probar ingreso «Te Encontré»</span>
                 <ArrowRight className="w-4 h-4" />
@@ -368,12 +459,8 @@ export function LandingView({
           </motion.div>
 
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.25 }}
-            transition={{ duration: 0.6, delay: 0.1, ease: EASE_OUT }}
             whileHover={{ y: -5 }}
-            className="group rounded-3xl overflow-hidden border border-[#E2DACB] bg-white flex flex-col"
+            className="gsap-reveal group rounded-3xl overflow-hidden border border-[#E8D9C8] bg-white flex flex-col"
           >
             <div className="aspect-[4/3] overflow-hidden">
               <SafeImage
@@ -384,10 +471,10 @@ export function LandingView({
             </div>
             <div className="p-6 md:p-7 flex-1 flex flex-col justify-between">
               <div>
-                <h3 className="font-display text-xl font-semibold text-[#173F35] mb-2">
+                <h3 className="font-display text-xl font-semibold text-[#0E6E68] mb-2">
                   Privacidad cuidada en cada familia
                 </h3>
-                <p className="text-sm text-[#55665E] leading-relaxed">
+                <p className="text-sm text-[#63564E] leading-relaxed">
                   Solo el propietario autenticado ve su dirección, datos veterinarios y las
                   coordenadas exactas de cada aviso registrado en HUELLITAS.
                 </p>
@@ -395,7 +482,7 @@ export function LandingView({
               <button
                 type="button"
                 onClick={onEnterOwner}
-                className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-[#173F35] hover:text-[#5E8B76] transition-colors cursor-pointer"
+                className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-[#0E6E68] hover:text-[#14857C] transition-colors cursor-pointer"
               >
                 <span>Ir a «Soy Dueño»</span>
                 <ArrowRight className="w-4 h-4" />
@@ -406,29 +493,25 @@ export function LandingView({
 
         {/* FEATURED CAT & OWNER STORY */}
         <motion.div
-          initial={{ opacity: 0, y: 22 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.65, delay: 0.1, ease: EASE_OUT }}
           whileHover={{ y: -4 }}
-          className="group mt-6 rounded-[2rem] overflow-hidden border border-[#E2DACB] bg-white grid grid-cols-1 lg:grid-cols-12 items-stretch"
+          className="gsap-reveal group mt-6 rounded-[2rem] overflow-hidden border border-[#E8D9C8] bg-white grid grid-cols-1 lg:grid-cols-12 items-stretch"
         >
-          <div className="lg:col-span-7 relative min-h-[260px] sm:min-h-[320px] lg:min-h-[380px] aspect-[3/2] lg:aspect-auto overflow-hidden bg-[#EFEAE0]">
+          <div className="lg:col-span-7 relative min-h-[260px] sm:min-h-[320px] lg:min-h-[380px] aspect-[3/2] lg:aspect-auto overflow-hidden bg-[#F8EFE4]">
             <SafeImage
               src="/src/assets/images/cat_owner_reunion_1798598278176.jpg"
-              alt="Dueña sonriendo mientras abraza a su gato con collar verde oscuro y medalla identificatoria HUELLITAS en un jardín soleado"
+              alt="Dueña sonriendo mientras abraza a su gato con collar y medalla identificatoria HUELLITAS en un jardín soleado"
               className="w-full h-full object-cover object-[center_28%] lg:absolute lg:inset-0 huellitas-img-kenburns group-hover:scale-105 transition-transform duration-700"
               fallbackLabel="Gatos y perros protegidos con HUELLITAS"
             />
           </div>
           <div className="lg:col-span-5 p-7 md:p-9 lg:p-10 flex flex-col justify-center">
-            <p className="text-xs font-medium text-[#5E8B76] mb-2">
+            <p className="text-xs font-semibold text-[#D44A3A] mb-2">
               Perros y gatos · Hogar protegido
             </p>
-            <h3 className="font-display text-2xl md:text-3xl font-semibold text-[#173F35] leading-tight mb-3 text-balance">
+            <h3 className="font-display text-2xl md:text-3xl font-semibold text-[#0E6E68] leading-tight mb-3 text-balance">
               También pensado para quienes se escapan en silencio
             </h3>
-            <p className="text-sm md:text-[15px] text-[#55665E] leading-relaxed mb-6">
+            <p className="text-sm md:text-[15px] text-[#63564E] leading-relaxed mb-6">
               Los gatos curiosos pueden alejarse de un balcón o una puerta abierta en segundos.
               Con su medalla liviana NFC y QR, cualquier vecino escanea el collar, accede a sus
               cuidados sin ver tus datos privados y te envía el punto GPS exacto para que vuelva
@@ -438,7 +521,7 @@ export function LandingView({
               <button
                 type="button"
                 onClick={onEnterOwner}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-[#173F35] text-[#FAF8F4] text-sm font-medium hover:bg-[#102E26] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="huellitas-coral-btn inline-flex items-center gap-2 px-5 py-3 rounded-2xl text-[#FFFBF6] text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <span>Registrar a mi gato o perro</span>
                 <ArrowRight className="w-4 h-4" />
@@ -446,7 +529,7 @@ export function LandingView({
               <button
                 type="button"
                 onClick={onEnterFinder}
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-[#173F35] hover:text-[#5E8B76] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0E6E68] hover:text-[#14857C] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <span>Tengo un código</span>
                 <ArrowRight className="w-4 h-4" />
@@ -457,47 +540,51 @@ export function LandingView({
       </section>
 
       {/* QUIET FOOTER */}
-      <footer className="no-print border-t border-[#E2DACB] bg-[#FAF8F4] py-10">
+      <footer className="no-print border-t border-[#E8D9C8] bg-[#FFFBF6] py-10">
         <div className="max-w-7xl mx-auto px-5 md:px-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div>
             <button
               type="button"
               onClick={() => onNavigate('landing')}
-              className="inline-flex items-center gap-2 text-[#173F35] mb-1.5 cursor-pointer"
+              className="inline-flex items-center gap-2.5 text-[#0E6E68] mb-1.5 cursor-pointer"
             >
-              <PawMark className="w-5 h-5" />
+              <img
+                src="/pwa-192x192.png"
+                alt="Logo HUELLITAS"
+                className="w-7 h-7 rounded-lg shadow-xs object-cover"
+              />
               <span className="font-display text-lg font-semibold">HUELLITAS</span>
             </button>
-            <p className="text-xs text-[#55665E]">
+            <p className="text-xs text-[#63564E]">
               Cada huella merece volver a casa · Privacidad protegida por diseño.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-6 text-xs text-[#55665E]">
+          <div className="flex flex-wrap items-center gap-6 text-xs text-[#63564E]">
             <button
               type="button"
               onClick={onEnterOwner}
-              className="hover:text-[#173F35] transition-colors cursor-pointer"
+              className="hover:text-[#0E6E68] transition-colors cursor-pointer"
             >
               Soy Dueño
             </button>
             <button
               type="button"
               onClick={onEnterFinder}
-              className="hover:text-[#173F35] transition-colors cursor-pointer"
+              className="hover:text-[#0E6E68] transition-colors cursor-pointer"
             >
               Te Encontré
             </button>
             <button
               type="button"
               onClick={onOpenShare}
-              className="hover:text-[#173F35] transition-colors cursor-pointer"
+              className="hover:text-[#0E6E68] transition-colors cursor-pointer"
             >
               Compartir
             </button>
             <button
               type="button"
               onClick={() => onNavigate('admin')}
-              className="hover:text-[#173F35] transition-colors cursor-pointer"
+              className="hover:text-[#0E6E68] transition-colors cursor-pointer"
             >
               Administrar
             </button>

@@ -52,7 +52,7 @@ export function AmbientPawTrail() {
             delay: paw.delay,
           }}
           style={{ left: paw.x, top: paw.y }}
-          className="absolute text-[#173F35]"
+          className="absolute text-[#0E6E68]"
         >
           <PawMark className={paw.size > 30 ? 'w-9 h-9' : 'w-6 h-6'} />
         </motion.div>
@@ -71,7 +71,7 @@ export function ReunionPawBurst({ active }: { active: boolean }) {
       y: Math.sin(angle) * dist - 40,
       rot: (i % 2 === 0 ? 1 : -1) * (40 + i * 12),
       delay: (i % 4) * 0.06,
-      color: i % 3 === 0 ? '#173F35' : i % 3 === 1 ? '#5E8B76' : '#C98A4B',
+      color: i % 3 === 0 ? '#0E6E68' : i % 3 === 1 ? '#14857C' : '#C98A4B',
     };
   });
 

@@ -920,10 +920,10 @@ export function OwnerDashboard({
   if (!authReady) {
     return (
       <div className="max-w-4xl mx-auto px-5 py-20 text-center">
-        <div className="w-12 h-12 mx-auto rounded-2xl bg-[#E3ECE6] text-[#173F35] flex items-center justify-center animate-pulse mb-3">
+        <div className="w-12 h-12 mx-auto rounded-2xl bg-[#E0F4F1] text-[#0E6E68] flex items-center justify-center animate-pulse mb-3">
           <PawMark className="w-6 h-6" />
         </div>
-        <p className="text-sm text-[#55665E]">Verificando sesión en HUELLITAS...</p>
+        <p className="text-sm text-[#63564E]">Verificando sesión en HUELLITAS...</p>
       </div>
     );
   }
@@ -934,16 +934,16 @@ export function OwnerDashboard({
         <motion.div
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
-          className="grid grid-cols-1 md:grid-cols-12 gap-8 items-stretch rounded-[2rem] overflow-hidden bg-white border border-[#E2DACB]"
+          className="grid grid-cols-1 md:grid-cols-12 gap-8 items-stretch rounded-[2rem] overflow-hidden bg-white border border-[#E8D9C8]"
         >
           <div className="md:col-span-6 p-8 md:p-11 flex flex-col justify-center">
-            <p className="text-xs font-medium text-[#5E8B76] mb-2">
+            <p className="text-xs font-medium text-[#14857C] mb-2">
               Ingreso «Soy Dueño»
             </p>
-            <h1 className="font-display text-3xl md:text-4xl font-semibold text-[#173F35] mb-3">
+            <h1 className="font-display text-3xl md:text-4xl font-semibold text-[#0E6E68] mb-3">
               Protegé cada paseo de tu mascota
             </h1>
-            <p className="text-sm text-[#55665E] leading-relaxed mb-7">
+            <p className="text-sm text-[#63564E] leading-relaxed mb-7">
               Ingresá o creá tu cuenta con Google o con tu correo y contraseña para registrar tus
               mascotas, generar su código QR directo a la ficha, configurar el collar NFC y
               consultar el mapa privado exacto de avistamientos.
@@ -952,13 +952,13 @@ export function OwnerDashboard({
               <button
                 type="button"
                 onClick={onOpenAuth}
-                className="px-6 py-3.5 rounded-2xl bg-[#173F35] text-[#FAF8F4] text-sm font-medium hover:bg-[#102E26] transition-colors cursor-pointer"
+                className="px-6 py-3.5 rounded-2xl bg-[#0E6E68] text-[#FFFBF6] text-sm font-medium hover:bg-[#0A5652] transition-colors cursor-pointer"
               >
                 Ingresar o crear cuenta
               </button>
             </div>
           </div>
-          <div className="md:col-span-6 min-h-[260px] bg-[#EFEAE0] relative overflow-hidden">
+          <div className="md:col-span-6 min-h-[260px] bg-[#F8EFE4] relative overflow-hidden">
             <SafeImage
               src="/src/assets/images/owner_reunion_moment_1798487639877.jpg"
               alt="Propietaria feliz abrazando a su perro con HUELLITAS"
@@ -977,10 +977,10 @@ export function OwnerDashboard({
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-8">
         <div>
-          <p className="text-xs font-medium text-[#5E8B76] mb-1">
+          <p className="text-xs font-medium text-[#14857C] mb-1">
             Panel privado del propietario · HUELLITAS
           </p>
-          <h1 className="font-display text-3xl md:text-4xl font-semibold text-[#173F35]">
+          <h1 className="font-display text-3xl md:text-4xl font-semibold text-[#0E6E68]">
             Hola, {(displayName || user.displayName || 'familia').split(' ')[0]}
           </h1>
         </div>
@@ -990,7 +990,7 @@ export function OwnerDashboard({
             setEditingPet(null);
             setFormOpen(true);
           }}
-          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#173F35] text-[#FAF8F4] text-sm font-medium hover:bg-[#102E26] active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#0E6E68] text-[#FFFBF6] text-sm font-medium hover:bg-[#0A5652] active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>Registrar mi mascota</span>
@@ -999,10 +999,10 @@ export function OwnerDashboard({
 
       {/* Email verification reminder for newly created Email/Password accounts */}
       {!emailVerified && (
-        <div className="mb-6 rounded-2xl border border-[#E7C28D] bg-[#FEF3E2] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="text-xs sm:text-sm text-[#7C3508] leading-relaxed">
+        <div className="mb-6 rounded-2xl border border-[#F4B8AE] bg-[#FFF0EC] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="text-xs sm:text-sm text-[#8F2C20] leading-relaxed">
             <p className="font-semibold mb-0.5">Confirmá tu correo electrónico ({user.email})</p>
-            <p className="text-xs text-[#7C3508]/90">
+            <p className="text-xs text-[#8F2C20]/90">
               Para proteger tu privacidad y guardar tus mascotas, abrí el enlace que enviamos a
               tu casilla y luego tocá «Ya confirmé mi correo».
             </p>
@@ -1019,7 +1019,7 @@ export function OwnerDashboard({
                   setCheckingVerification(false);
                 }
               }}
-              className="px-3.5 py-2 rounded-xl bg-[#173F35] text-[#FAF8F4] text-xs font-medium hover:bg-[#102E26] disabled:opacity-60 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-[#0E6E68] text-[#FFFBF6] text-xs font-medium hover:bg-[#0A5652] disabled:opacity-60 cursor-pointer"
             >
               {checkingVerification ? 'Verificando...' : 'Ya confirmé mi correo'}
             </button>
@@ -1040,7 +1040,7 @@ export function OwnerDashboard({
                   setSendingVerification(false);
                 }
               }}
-              className="px-3.5 py-2 rounded-xl border border-[#E7C28D] bg-white text-[#7C3508] text-xs font-medium hover:bg-[#FDF6EA] disabled:opacity-60 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl border border-[#F4B8AE] bg-white text-[#8F2C20] text-xs font-medium hover:bg-[#FDF6EA] disabled:opacity-60 cursor-pointer"
             >
               {sendingVerification ? 'Enviando...' : 'Reenviar correo'}
             </button>
@@ -1058,12 +1058,12 @@ export function OwnerDashboard({
         ].map((metric) => (
           <div
             key={metric.label}
-            className="rounded-2xl bg-white border border-[#E2DACB] px-5 py-4"
+            className="rounded-2xl bg-white border border-[#E8D9C8] px-5 py-4"
           >
-            <p className="text-xs text-[#55665E] mb-1">{metric.label}</p>
+            <p className="text-xs text-[#63564E] mb-1">{metric.label}</p>
             <p
               className={`font-display text-2xl md:text-3xl font-semibold tabular-nums ${
-                metric.alert ? 'text-[#B45309]' : 'text-[#173F35]'
+                metric.alert ? 'text-[#D44A3A]' : 'text-[#0E6E68]'
               }`}
             >
               {metric.value}
@@ -1073,7 +1073,7 @@ export function OwnerDashboard({
       </div>
 
       {/* Owner Tabs */}
-      <div className="flex items-center gap-1 p-1 rounded-2xl bg-[#EFEAE0] border border-[#E2DACB] w-full sm:w-fit mb-8 overflow-x-auto">
+      <div className="flex items-center gap-1 p-1 rounded-2xl bg-[#F8EFE4] border border-[#E8D9C8] w-full sm:w-fit mb-8 overflow-x-auto">
         {(
           [
             { id: 'pets', label: 'Mis mascotas' },
@@ -1089,7 +1089,7 @@ export function OwnerDashboard({
             type="button"
             onClick={() => setTab(item.id)}
             className={`relative px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              tab === item.id ? 'text-[#173F35]' : 'text-[#55665E] hover:text-[#173F35]'
+              tab === item.id ? 'text-[#0E6E68]' : 'text-[#63564E] hover:text-[#0E6E68]'
             }`}
           >
             {tab === item.id && (
@@ -1119,19 +1119,19 @@ export function OwnerDashboard({
                 {[0, 1].map((i) => (
                   <div
                     key={i}
-                    className="h-80 rounded-3xl bg-[#EFEAE0]/70 border border-[#E2DACB] animate-pulse"
+                    className="h-80 rounded-3xl bg-[#F8EFE4]/70 border border-[#E8D9C8] animate-pulse"
                   />
                 ))}
               </div>
             ) : pets.length === 0 ? (
-              <div className="rounded-[2rem] bg-white border border-[#E2DACB] p-10 md:p-14 text-center">
-                <div className="w-16 h-16 mx-auto rounded-3xl bg-[#E3ECE6] text-[#173F35] flex items-center justify-center mb-5">
+              <div className="rounded-[2rem] bg-white border border-[#E8D9C8] p-10 md:p-14 text-center">
+                <div className="w-16 h-16 mx-auto rounded-3xl bg-[#E0F4F1] text-[#0E6E68] flex items-center justify-center mb-5">
                   <PawMark className="w-8 h-8" />
                 </div>
-                <h2 className="font-display text-2xl font-semibold text-[#173F35] mb-2">
+                <h2 className="font-display text-2xl font-semibold text-[#0E6E68] mb-2">
                   Todavía no registraste mascotas
                 </h2>
-                <p className="text-sm text-[#55665E] max-w-md mx-auto mb-7">
+                <p className="text-sm text-[#63564E] max-w-md mx-auto mb-7">
                   Creá la primera ficha en HUELLITAS para obtener su código único, código QR y
                   enlace listo para grabar en su collar NFC.
                 </p>
@@ -1142,14 +1142,14 @@ export function OwnerDashboard({
                       setEditingPet(null);
                       setFormOpen(true);
                     }}
-                    className="px-6 py-3 rounded-2xl bg-[#173F35] text-[#FAF8F4] text-sm font-medium hover:bg-[#102E26] cursor-pointer"
+                    className="px-6 py-3 rounded-2xl bg-[#0E6E68] text-[#FFFBF6] text-sm font-medium hover:bg-[#0A5652] cursor-pointer"
                   >
                     Registrar mi primera mascota
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleCreateQuickSample()}
-                    className="px-5 py-3 rounded-2xl border border-[#E2DACB] bg-[#FAF8F4] text-[#173F35] text-sm font-medium hover:bg-[#EFEAE0] cursor-pointer"
+                    className="px-5 py-3 rounded-2xl border border-[#E8D9C8] bg-[#FFFBF6] text-[#0E6E68] text-sm font-medium hover:bg-[#F8EFE4] cursor-pointer"
                   >
                     Crear ejemplo rápido (Milo)
                   </button>
@@ -1163,9 +1163,9 @@ export function OwnerDashboard({
                     layout
                     initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className="group rounded-3xl overflow-hidden bg-white border border-[#E2DACB] flex flex-col"
+                    className="group rounded-3xl overflow-hidden bg-white border border-[#E8D9C8] flex flex-col"
                   >
-                    <div className="aspect-[4/3] w-full overflow-hidden bg-[#EFEAE0] relative">
+                    <div className="aspect-[4/3] w-full overflow-hidden bg-[#F8EFE4] relative">
                       <SafeImage
                         src={pet.photoUrl}
                         alt={`Fotografía de ${pet.name}`}
@@ -1176,25 +1176,25 @@ export function OwnerDashboard({
                     <div className="p-5 flex-1 flex flex-col justify-between gap-4">
                       <div>
                         <div className="flex items-baseline justify-between gap-2 mb-1">
-                          <h3 className="font-display text-2xl font-semibold text-[#173F35] truncate">
+                          <h3 className="font-display text-2xl font-semibold text-[#0E6E68] truncate">
                             {pet.name}
                           </h3>
                           <span
                             className={`text-xs font-semibold whitespace-nowrap shrink-0 ${
-                              pet.status === 'lost' ? 'text-[#B45309]' : 'text-[#5E8B76]'
+                              pet.status === 'lost' ? 'text-[#D44A3A]' : 'text-[#14857C]'
                             }`}
                           >
                             {PET_STATUS_LABELS[pet.status]}
                           </span>
                         </div>
-                        <p className="text-xs text-[#55665E] mb-2">
+                        <p className="text-xs text-[#63564E] mb-2">
                           {SPECIES_LABELS[pet.species]} · {SIZE_LABELS[pet.size]}
                           {pet.breed ? ` · ${pet.breed}` : ''}
                         </p>
-                        <div className="flex items-center justify-between gap-2 rounded-xl bg-[#FAF8F4] border border-[#EFEAE0] px-3 py-2">
+                        <div className="flex items-center justify-between gap-2 rounded-xl bg-[#FFFBF6] border border-[#F8EFE4] px-3 py-2">
                           <div>
-                            <p className="text-[10px] text-[#55665E]">Código para el collar</p>
-                            <p className="font-mono text-sm font-semibold text-[#173F35] tracking-wide">
+                            <p className="text-[10px] text-[#63564E]">Código para el collar</p>
+                            <p className="font-mono text-sm font-semibold text-[#0E6E68] tracking-wide">
                               {pet.petCode}
                             </p>
                           </div>
@@ -1206,7 +1206,7 @@ export function OwnerDashboard({
                                 () => onNotify(`Código del collar: ${pet.petCode}`, 'info')
                               );
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#E3ECE6] text-[#173F35] text-[11px] font-medium hover:bg-[#D5E3DA] transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#E0F4F1] text-[#0E6E68] text-[11px] font-medium hover:bg-[#BCE6DF] transition-colors cursor-pointer"
                           >
                             <Copy className="w-3 h-3" />
                             <span>Copiar</span>
@@ -1216,7 +1216,7 @@ export function OwnerDashboard({
 
                       {/* Status Selector */}
                       <div className="space-y-3">
-                        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#EFEAE0]">
+                        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#F8EFE4]">
                           {(['safe', 'lost', 'reunited'] as PetStatus[]).map((st) => (
                             <button
                               key={st}
@@ -1225,9 +1225,9 @@ export function OwnerDashboard({
                               className={`py-1.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
                                 pet.status === st
                                   ? st === 'lost'
-                                    ? 'bg-[#B45309] text-white'
-                                    : 'bg-[#173F35] text-white'
-                                  : 'text-[#55665E] hover:text-[#173F35]'
+                                    ? 'bg-[#D44A3A] text-white'
+                                    : 'bg-[#0E6E68] text-white'
+                                  : 'text-[#63564E] hover:text-[#0E6E68]'
                               }`}
                             >
                               {PET_STATUS_LABELS[st]}
@@ -1241,7 +1241,7 @@ export function OwnerDashboard({
                             type="button"
                             disabled={resolvingPetCode === pet.petCode}
                             onClick={() => void handleResolvePetEvents(pet)}
-                            className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-[#173F35] text-[#FAF8F4] text-xs font-medium hover:bg-[#102E26] disabled:opacity-60 transition-colors cursor-pointer"
+                            className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-[#0E6E68] text-[#FFFBF6] text-xs font-medium hover:bg-[#0A5652] disabled:opacity-60 transition-colors cursor-pointer"
                           >
                             <Home className="w-3.5 h-3.5 shrink-0" />
                             <span>
@@ -1257,7 +1257,7 @@ export function OwnerDashboard({
                           <button
                             type="button"
                             onClick={() => setNfcPet(pet)}
-                            className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#E3ECE6] text-[#173F35] text-xs font-medium hover:bg-[#D5E3DA] cursor-pointer"
+                            className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#E0F4F1] text-[#0E6E68] text-xs font-medium hover:bg-[#BCE6DF] cursor-pointer"
                           >
                             <QrCode className="w-3.5 h-3.5" />
                             <span>NFC y QR</span>
@@ -1265,27 +1265,27 @@ export function OwnerDashboard({
                           <button
                             type="button"
                             onClick={() => onSimulateScan(pet.petCode, 'qr')}
-                            className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-[#E2DACB] text-[#173F35] text-xs font-medium hover:bg-[#EFEAE0] cursor-pointer"
+                            className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-[#E8D9C8] text-[#0E6E68] text-xs font-medium hover:bg-[#F8EFE4] cursor-pointer"
                           >
                             <ExternalLink className="w-3.5 h-3.5" />
                             <span>Ver ficha</span>
                           </button>
                         </div>
 
-                        <div className="flex items-center justify-between pt-3 border-t border-[#EFEAE0] text-xs">
+                        <div className="flex items-center justify-between pt-3 border-t border-[#F8EFE4] text-xs">
                           <button
                             type="button"
                             onClick={() => void handleToggleAlerts(pet)}
-                            className="inline-flex items-center gap-1.5 text-[#55665E] hover:text-[#173F35] cursor-pointer"
+                            className="inline-flex items-center gap-1.5 text-[#63564E] hover:text-[#0E6E68] cursor-pointer"
                           >
                             {pet.alertsEnabled ? (
                               <>
-                                <Bell className="w-3.5 h-3.5 text-[#173F35]" />
+                                <Bell className="w-3.5 h-3.5 text-[#0E6E68]" />
                                 <span>Avisos activos</span>
                               </>
                             ) : (
                               <>
-                                <BellOff className="w-3.5 h-3.5 text-[#B45309]" />
+                                <BellOff className="w-3.5 h-3.5 text-[#D44A3A]" />
                                 <span>Avisos pausados</span>
                               </>
                             )}
@@ -1299,7 +1299,7 @@ export function OwnerDashboard({
                                 setFormOpen(true);
                               }}
                               aria-label={`Editar ${pet.name}`}
-                              className="p-2 rounded-lg text-[#55665E] hover:bg-[#EFEAE0] hover:text-[#173F35] cursor-pointer"
+                              className="p-2 rounded-lg text-[#63564E] hover:bg-[#F8EFE4] hover:text-[#0E6E68] cursor-pointer"
                             >
                               <Edit3 className="w-3.5 h-3.5" />
                             </button>
@@ -1307,7 +1307,7 @@ export function OwnerDashboard({
                               type="button"
                               onClick={() => setConfirmDeletePet(pet)}
                               aria-label={`Eliminar ${pet.name}`}
-                              className="p-2 rounded-lg text-[#55665E] hover:bg-[#FEF3E2] hover:text-[#9A3412] cursor-pointer"
+                              className="p-2 rounded-lg text-[#63564E] hover:bg-[#FFF0EC] hover:text-[#B33628] cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -1331,13 +1331,13 @@ export function OwnerDashboard({
             transition={{ duration: 0.22 }}
             className="grid grid-cols-1 lg:grid-cols-12 gap-6"
           >
-            <div className="lg:col-span-7 bg-white border border-[#E2DACB] rounded-[2rem] p-6">
+            <div className="lg:col-span-7 bg-white border border-[#E8D9C8] rounded-[2rem] p-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                 <div>
-                  <h2 className="font-display text-xl font-semibold text-[#173F35]">
+                  <h2 className="font-display text-xl font-semibold text-[#0E6E68]">
                     Mapa privado exacto
                   </h2>
-                  <p className="text-xs text-[#55665E]">
+                  <p className="text-xs text-[#63564E]">
                     Solo visible para vos. Incluye ubicación exacta del hogar y cada escaneo GPS.
                   </p>
                 </div>
@@ -1346,7 +1346,7 @@ export function OwnerDashboard({
                     value={selectedPetFilter}
                     onChange={(e) => setSelectedPetFilter(e.target.value)}
                     aria-label="Filtrar por mascota"
-                    className="h-9 px-3 rounded-xl border border-[#E2DACB] bg-[#FAF8F4] text-xs text-[#173F35]"
+                    className="h-9 px-3 rounded-xl border border-[#E8D9C8] bg-[#FFFBF6] text-xs text-[#0E6E68]"
                   >
                     <option value="all">Todas las mascotas</option>
                     {pets.map((p) => (
@@ -1378,19 +1378,19 @@ export function OwnerDashboard({
               />
             </div>
 
-            <div className="lg:col-span-5 bg-white border border-[#E2DACB] rounded-[2rem] p-6 flex flex-col max-h-[540px]">
+            <div className="lg:col-span-5 bg-white border border-[#E8D9C8] rounded-[2rem] p-6 flex flex-col max-h-[540px]">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <h3 className="font-display text-xl font-semibold text-[#173F35]">
+                <h3 className="font-display text-xl font-semibold text-[#0E6E68]">
                   Avistamientos
                 </h3>
-                <div className="flex items-center gap-1 p-0.5 rounded-xl bg-[#EFEAE0] border border-[#E2DACB]">
+                <div className="flex items-center gap-1 p-0.5 rounded-xl bg-[#F8EFE4] border border-[#E8D9C8]">
                   <button
                     type="button"
                     onClick={() => setSightingFilter('active')}
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
                       sightingFilter === 'active'
-                        ? 'bg-white text-[#173F35] shadow-sm'
-                        : 'text-[#55665E]'
+                        ? 'bg-white text-[#0E6E68] shadow-sm'
+                        : 'text-[#63564E]'
                     }`}
                   >
                     En el mapa ({activeSightingsCount})
@@ -1400,8 +1400,8 @@ export function OwnerDashboard({
                     onClick={() => setSightingFilter('resolved')}
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
                       sightingFilter === 'resolved'
-                        ? 'bg-white text-[#173F35] shadow-sm'
-                        : 'text-[#55665E]'
+                        ? 'bg-white text-[#0E6E68] shadow-sm'
+                        : 'text-[#63564E]'
                     }`}
                   >
                     Resueltos
@@ -1419,7 +1419,7 @@ export function OwnerDashboard({
                       const targetPet = pets.find((p) => p.petCode === selectedPetFilter);
                       if (targetPet) void handleResolvePetEvents(targetPet);
                     }}
-                    className="mb-3 w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-[#173F35] text-[#FAF8F4] text-xs font-medium hover:bg-[#102E26] disabled:opacity-60 cursor-pointer"
+                    className="mb-3 w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-[#0E6E68] text-[#FFFBF6] text-xs font-medium hover:bg-[#0A5652] disabled:opacity-60 cursor-pointer"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>Llegó a casa · Quitar todos del mapa</span>
@@ -1428,13 +1428,13 @@ export function OwnerDashboard({
 
               {filteredSightings.length === 0 ? (
                 <div className="flex-1 flex flex-col items-center justify-center text-center py-10">
-                  <MapPin className="w-8 h-8 text-[#5E8B76]/60 mb-3" />
-                  <p className="text-sm font-medium text-[#173F35] mb-1">
+                  <MapPin className="w-8 h-8 text-[#14857C]/60 mb-3" />
+                  <p className="text-sm font-medium text-[#0E6E68] mb-1">
                     {sightingFilter === 'active'
                       ? 'Sin eventos activos en el mapa'
                       : 'Todavía no hay eventos resueltos'}
                   </p>
-                  <p className="text-xs text-[#55665E] max-w-xs">
+                  <p className="text-xs text-[#63564E] max-w-xs">
                     {sightingFilter === 'active'
                       ? 'Cuando alguien escanee el collar y acepte el permiso GPS, quedará fijado aquí hasta que confirmes «Llegó a casa».'
                       : 'Los avistamientos retirados del mapa quedarán guardados aquí como referencia.'}
@@ -1454,50 +1454,50 @@ export function OwnerDashboard({
                         }}
                         className={`rounded-2xl border p-4 transition-colors cursor-pointer ${
                           selectedSightingId === s.id
-                            ? 'border-[#173F35] bg-[#E3ECE6]/45'
+                            ? 'border-[#0E6E68] bg-[#E0F4F1]/45'
                             : !s.isRead && isActive
-                            ? 'border-[#E7C28D] bg-[#FEF3E2]/55'
-                            : 'border-[#EFEAE0] bg-[#FAF8F4]'
+                            ? 'border-[#F4B8AE] bg-[#FFF0EC]/55'
+                            : 'border-[#F8EFE4] bg-[#FFFBF6]'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2 mb-1">
-                          <span className="text-sm font-semibold text-[#173F35]">
+                          <span className="text-sm font-semibold text-[#0E6E68]">
                             {s.petName}
                             {!isActive && (
-                              <span className="ml-2 text-[11px] font-medium text-[#5E8B76]">
+                              <span className="ml-2 text-[11px] font-medium text-[#14857C]">
                                 · En casa
                               </span>
                             )}
                             {isActive && !s.isRead && (
-                              <span className="ml-2 text-[11px] font-medium text-[#B45309]">
+                              <span className="ml-2 text-[11px] font-medium text-[#D44A3A]">
                                 · Nuevo
                               </span>
                             )}
                           </span>
-                          <span className="text-[11px] text-[#55665E] whitespace-nowrap">
+                          <span className="text-[11px] text-[#63564E] whitespace-nowrap">
                             {formatRelativeDate(s.createdAt)}
                           </span>
                         </div>
-                        <p className="text-xs text-[#1E2B26] leading-relaxed mb-2">
+                        <p className="text-xs text-[#26201D] leading-relaxed mb-2">
                           {s.finderMessage || 'Avistamiento automático mediante GPS.'}
                         </p>
                         {getSightingAddress(s) && (
-                          <p className="flex items-start gap-1.5 text-[11px] font-medium text-[#173F35] mb-1.5">
-                            <MapPin className="w-3.5 h-3.5 text-[#B45309] shrink-0 mt-0.5" />
+                          <p className="flex items-start gap-1.5 text-[11px] font-medium text-[#0E6E68] mb-1.5">
+                            <MapPin className="w-3.5 h-3.5 text-[#D44A3A] shrink-0 mt-0.5" />
                             <span>{getSightingAddress(s)}</span>
                           </p>
                         )}
-                        <p className="font-mono text-[10px] text-[#55665E] tabular-nums mb-2">
+                        <p className="font-mono text-[10px] text-[#63564E] tabular-nums mb-2">
                           {s.exactLat.toFixed(6)}, {s.exactLng.toFixed(6)} · ±{Math.round(s.accuracyMeters)}m ({getAccuracyLabel(s.accuracyMeters)}) · {s.source.toUpperCase()}
                         </p>
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E2DACB]/70">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E8D9C8]/70">
                           <div className="flex flex-wrap items-center gap-2 text-xs">
                             {s.finderPhone && (
                               <>
                                 <a
                                   href={`tel:${s.finderPhone}`}
                                   onClick={(e) => e.stopPropagation()}
-                                  className="inline-flex items-center gap-1 text-[#173F35] font-medium hover:underline"
+                                  className="inline-flex items-center gap-1 text-[#0E6E68] font-medium hover:underline"
                                 >
                                   <Phone className="w-3 h-3" />
                                   <span>{s.finderName || 'Llamar'}</span>
@@ -1508,7 +1508,7 @@ export function OwnerDashboard({
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     onClick={(e) => e.stopPropagation()}
-                                    className="inline-flex items-center gap-1 text-[#5E8B76] font-medium hover:underline"
+                                    className="inline-flex items-center gap-1 text-[#14857C] font-medium hover:underline"
                                   >
                                     <MessageCircle className="w-3 h-3" />
                                     <span>WhatsApp</span>
@@ -1523,7 +1523,7 @@ export function OwnerDashboard({
                                   e.stopPropagation();
                                   void handleResolveSingleSighting(s);
                                 }}
-                                className="inline-flex items-center gap-1 text-[#173F35] font-medium hover:text-[#5E8B76] cursor-pointer"
+                                className="inline-flex items-center gap-1 text-[#0E6E68] font-medium hover:text-[#14857C] cursor-pointer"
                               >
                                 <Home className="w-3 h-3" />
                                 <span>Llegó a casa</span>
@@ -1536,7 +1536,7 @@ export function OwnerDashboard({
                                   e.stopPropagation();
                                   void handleMarkSightingRead(s);
                                 }}
-                                className="inline-flex items-center gap-1 text-[#5E8B76] hover:text-[#173F35] cursor-pointer"
+                                className="inline-flex items-center gap-1 text-[#14857C] hover:text-[#0E6E68] cursor-pointer"
                               >
                                 <Check className="w-3 h-3" />
                                 <span>Leído</span>
@@ -1550,7 +1550,7 @@ export function OwnerDashboard({
                               void handleDeleteSighting(s);
                             }}
                             aria-label="Eliminar avistamiento"
-                            className="p-1.5 text-[#55665E] hover:text-[#9A3412] cursor-pointer"
+                            className="p-1.5 text-[#63564E] hover:text-[#B33628] cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1571,18 +1571,18 @@ export function OwnerDashboard({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.22 }}
-            className="max-w-xl bg-white border border-[#E2DACB] rounded-[2rem] p-7 space-y-6"
+            className="max-w-xl bg-white border border-[#E8D9C8] rounded-[2rem] p-7 space-y-6"
           >
             <div>
-              <h2 className="font-display text-2xl font-semibold text-[#173F35] mb-1">
+              <h2 className="font-display text-2xl font-semibold text-[#0E6E68] mb-1">
                 Tu cuenta de propietario
               </h2>
-              <p className="text-xs text-[#55665E]">{profile?.email || user.email}</p>
+              <p className="text-xs text-[#63564E]">{profile?.email || user.email}</p>
             </div>
 
             <form onSubmit={handleSaveProfile} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-[#173F35] mb-1">
+                <label className="block text-xs font-medium text-[#0E6E68] mb-1">
                   Nombre visible
                 </label>
                 <input
@@ -1590,11 +1590,11 @@ export function OwnerDashboard({
                   maxLength={FIELD_LIMITS.displayName}
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  className="w-full h-11 px-4 rounded-xl border border-[#D4CBB9] bg-[#FAF8F4] text-sm focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
+                  className="w-full h-11 px-4 rounded-xl border border-[#DCC7B0] bg-[#FFFBF6] text-sm focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/20"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#173F35] mb-1">
+                <label className="block text-xs font-medium text-[#0E6E68] mb-1">
                   Teléfono privado principal
                 </label>
                 <input
@@ -1603,15 +1603,15 @@ export function OwnerDashboard({
                   value={ownerPhone}
                   onChange={(e) => setOwnerPhone(e.target.value)}
                   placeholder="+54 9 11 ..."
-                  className="w-full h-11 px-4 rounded-xl border border-[#D4CBB9] bg-[#FAF8F4] text-sm focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
+                  className="w-full h-11 px-4 rounded-xl border border-[#DCC7B0] bg-[#FFFBF6] text-sm focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/20"
                 />
               </div>
-              <label className="flex items-center gap-2.5 text-sm text-[#1E2B26] cursor-pointer">
+              <label className="flex items-center gap-2.5 text-sm text-[#26201D] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={notificationsEnabled}
                   onChange={(e) => setNotificationsEnabled(e.target.checked)}
-                  className="rounded border-[#173F35]"
+                  className="rounded border-[#0E6E68]"
                 />
                 <span>Recibir avisos de avistamientos en HUELLITAS</span>
               </label>
@@ -1619,25 +1619,25 @@ export function OwnerDashboard({
               <button
                 type="submit"
                 disabled={savingProfile}
-                className="px-6 py-2.5 rounded-xl bg-[#173F35] text-[#FAF8F4] text-sm font-medium hover:bg-[#102E26] disabled:opacity-60 cursor-pointer"
+                className="px-6 py-2.5 rounded-xl bg-[#0E6E68] text-[#FFFBF6] text-sm font-medium hover:bg-[#0A5652] disabled:opacity-60 cursor-pointer"
               >
                 {savingProfile ? 'Guardando...' : 'Guardar perfil'}
               </button>
             </form>
 
-            <div className="pt-5 border-t border-[#EFEAE0] flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-xs text-[#55665E]">
-                <ShieldCheck className="w-4 h-4 text-[#5E8B76]" />
+            <div className="pt-5 border-t border-[#F8EFE4] flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs text-[#63564E]">
+                <ShieldCheck className="w-4 h-4 text-[#14857C]" />
                 <span>Tus datos privados están aislados con reglas seguras.</span>
               </div>
               <PWAInstallButton compact />
             </div>
 
-            <div className="pt-4 border-t border-[#EFEAE0]">
+            <div className="pt-4 border-t border-[#F8EFE4]">
               <button
                 type="button"
                 onClick={() => void logOut()}
-                className="inline-flex items-center gap-2 text-sm text-[#9A3412] hover:underline cursor-pointer"
+                className="inline-flex items-center gap-2 text-sm text-[#B33628] hover:underline cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
                 <span>Cerrar sesión</span>
@@ -1689,12 +1689,12 @@ export function OwnerDashboard({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.94, y: 12 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-sm rounded-3xl bg-[#FAF8F4] border border-[#E2DACB] p-6 shadow-xl"
+              className="w-full max-w-sm rounded-3xl bg-[#FFFBF6] border border-[#E8D9C8] p-6 shadow-xl"
             >
-              <h3 className="font-display text-xl font-semibold text-[#173F35] mb-2">
+              <h3 className="font-display text-xl font-semibold text-[#0E6E68] mb-2">
                 Eliminar a {confirmDeletePet.name}
               </h3>
-              <p className="text-sm text-[#55665E] leading-relaxed mb-6">
+              <p className="text-sm text-[#63564E] leading-relaxed mb-6">
                 Se borrará su ficha pública NFC y su información privada. Esta acción no se
                 puede deshacer.
               </p>
@@ -1702,14 +1702,14 @@ export function OwnerDashboard({
                 <button
                   type="button"
                   onClick={() => setConfirmDeletePet(null)}
-                  className="px-4 py-2 rounded-xl border border-[#E2DACB] bg-white text-sm text-[#55665E] cursor-pointer"
+                  className="px-4 py-2 rounded-xl border border-[#E8D9C8] bg-white text-sm text-[#63564E] cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="button"
                   onClick={() => void handleConfirmDeletePet()}
-                  className="px-4 py-2 rounded-xl bg-[#9A3412] text-white text-sm font-medium hover:bg-[#7C2D12] cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-[#B33628] text-white text-sm font-medium hover:bg-[#7C2D12] cursor-pointer"
                 >
                   Eliminar registro
                 </button>

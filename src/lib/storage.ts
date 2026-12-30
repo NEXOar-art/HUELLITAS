@@ -29,7 +29,7 @@ export async function compressImageToDataUrl(
           reject(new Error('No se pudo procesar la fotografía.'));
           return;
         }
-        ctx.fillStyle = '#FAF8F4';
+        ctx.fillStyle = '#FFFBF6';
         ctx.fillRect(0, 0, width, height);
         ctx.drawImage(img, 0, 0, width, height);
 

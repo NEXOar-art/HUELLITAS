@@ -330,18 +330,18 @@ export function FinderView({
         transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
         className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch mb-14"
       >
-        <div className="lg:col-span-7 bg-[#EFEAE0] border border-[#E2DACB] rounded-[2rem] p-7 md:p-10 flex flex-col justify-center">
-          <p className="text-xs font-medium text-[#5E8B76] mb-2">
+        <div className="lg:col-span-7 bg-[#F8EFE4] border border-[#E8D9C8] rounded-[2rem] p-7 md:p-10 flex flex-col justify-center">
+          <p className="text-xs font-medium text-[#14857C] mb-2">
             {entrySource === 'nfc'
               ? 'Collar NFC detectado · Ingresá el código del collar'
               : 'Ingreso «Te Encontré» · Sin necesidad de iniciar sesión'}
           </p>
-          <h1 className="font-display text-3xl md:text-4xl font-semibold text-[#173F35] mb-3">
+          <h1 className="font-display text-3xl md:text-4xl font-semibold text-[#0E6E68] mb-3">
             {entrySource === 'nfc'
               ? 'Escribí el código impreso en el collar'
               : 'Gracias por detenerte a ayudar'}
           </h1>
-          <p className="text-sm md:text-base text-[#55665E] leading-relaxed mb-7 max-w-xl">
+          <p className="text-sm md:text-base text-[#63564E] leading-relaxed mb-7 max-w-xl">
             {entrySource === 'nfc'
               ? 'Ingresá el código alfanumérico grabado en la medalla para abrir al instante la ficha con todos los datos de la mascota, el contacto por WhatsApp y el mapa.'
               : 'Acercá tu teléfono al collar NFC, escaneá el código QR o ingresá el código impreso. Al abrir su ficha, HUELLITAS te pedirá permiso para compartir la ubicación del avistamiento.'}
@@ -350,7 +350,7 @@ export function FinderView({
           <form onSubmit={handleSubmitCode} className="space-y-3">
             <div className="flex flex-col sm:flex-row gap-3">
               <div className="relative flex-1">
-                <Search className="w-4 h-4 text-[#55665E] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-4 h-4 text-[#63564E] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   ref={codeInputRef}
                   type="text"
@@ -361,34 +361,34 @@ export function FinderView({
                   }}
                   placeholder="Ej.: HL-0001-XXXX"
                   aria-label="Código único de la mascota"
-                  className="w-full h-12 pl-11 pr-4 rounded-2xl border border-[#D4CBB9] bg-white font-mono text-sm tracking-wide text-[#173F35] placeholder:text-[#55665E]/60 focus:outline-none focus:ring-2 focus:ring-[#173F35]/25 focus:border-[#173F35]"
+                  className="w-full h-12 pl-11 pr-4 rounded-2xl border border-[#DCC7B0] bg-white font-mono text-sm tracking-wide text-[#0E6E68] placeholder:text-[#63564E]/60 focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/25 focus:border-[#0E6E68]"
                 />
               </div>
               <button
                 type="submit"
-                className="h-12 px-6 rounded-2xl bg-[#173F35] text-[#FAF8F4] text-sm font-medium hover:bg-[#102E26] active:scale-[0.98] transition-all inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-12 px-6 rounded-2xl bg-[#0E6E68] text-[#FFFBF6] text-sm font-medium hover:bg-[#0A5652] active:scale-[0.98] transition-all inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <span>Ver ficha</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
-            <p className="text-xs text-[#55665E]">
+            <p className="text-xs text-[#63564E]">
               Al ingresar el código del collar se abre automáticamente la ficha completa de la mascota y el contacto privado por WhatsApp.
             </p>
             {codeError && (
-              <p className="text-xs text-[#9A3412]">{codeError}</p>
+              <p className="text-xs text-[#B33628]">{codeError}</p>
             )}
           </form>
 
           {/* Optional Phone Exact GPS Calibration inside "Te Encontré" */}
-          <div className="mt-5 rounded-2xl bg-[#FAF8F4] border border-[#E2DACB] p-4 space-y-3">
+          <div className="mt-5 rounded-2xl bg-[#FFFBF6] border border-[#E8D9C8] p-4 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start gap-2.5 min-w-0">
                 <div
                   className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
                     gpsStatus === 'ready'
-                      ? 'bg-[#E3ECE6] text-[#173F35]'
-                      : 'bg-[#EFEAE0] text-[#5E8B76]'
+                      ? 'bg-[#E0F4F1] text-[#0E6E68]'
+                      : 'bg-[#F8EFE4] text-[#14857C]'
                   }`}
                 >
                   {gpsStatus === 'ready' ? (
@@ -398,7 +398,7 @@ export function FinderView({
                   )}
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs font-semibold text-[#173F35]">
+                  <p className="text-xs font-semibold text-[#0E6E68]">
                     {gpsStatus === 'locating'
                       ? liveProgress
                         ? liveProgress.meetsThreshold
@@ -413,7 +413,7 @@ export function FinderView({
                       ? `Señal imprecisa (±${coarseHint?.accuracy ?? '?'} m) · Supera ±${MAX_GPS_ACCURACY_METERS} m`
                       : `Ubicación exacta del celular (máximo ±${MAX_GPS_ACCURACY_METERS} m)`}
                   </p>
-                  <p className="text-[11px] text-[#55665E] leading-relaxed">
+                  <p className="text-[11px] text-[#63564E] leading-relaxed">
                     {gpsStatus === 'ready' && phoneFix ? (
                       <>
                         {resolvingAddress
@@ -439,7 +439,7 @@ export function FinderView({
                 type="button"
                 disabled={gpsStatus === 'locating'}
                 onClick={() => void handleCapturePhoneGps()}
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#E3ECE6] text-[#173F35] text-xs font-medium hover:bg-[#D5E3DA] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#E0F4F1] text-[#0E6E68] text-xs font-medium hover:bg-[#BCE6DF] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Crosshair className={`w-3.5 h-3.5 ${gpsStatus === 'locating' ? 'animate-spin' : ''}`} />
                 <span>
@@ -453,14 +453,14 @@ export function FinderView({
             </div>
 
             {gpsStatus === 'error' && (
-              <p className="text-[11px] text-[#9A3412]">
+              <p className="text-[11px] text-[#B33628]">
                 No pudimos leer el GPS dentro de ±{MAX_GPS_ACCURACY_METERS} m. Revisá los permisos de «Ubicación precisa» del navegador o marcá la dirección abajo.
               </p>
             )}
 
             {/* Street / House number search when coarse GPS or adjusting manually */}
             {(phoneFix || gpsStatus === 'low_accuracy' || showPinMap) && (
-              <div className="pt-2 border-t border-[#EFEAE0] space-y-2.5">
+              <div className="pt-2 border-t border-[#F8EFE4] space-y-2.5">
                 <div className="flex flex-col sm:flex-row gap-2">
                   <input
                     type="text"
@@ -473,26 +473,26 @@ export function FinderView({
                       }
                     }}
                     placeholder="Buscar calle y altura, barrio o plaza (ej.: Rivadavia 4500, Caballito)"
-                    className="flex-1 h-9 px-3 rounded-xl border border-[#D4CBB9] bg-white text-xs text-[#1E2B26] placeholder:text-[#55665E]/65 focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
+                    className="flex-1 h-9 px-3 rounded-xl border border-[#DCC7B0] bg-white text-xs text-[#26201D] placeholder:text-[#63564E]/65 focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/20"
                   />
                   <button
                     type="button"
                     disabled={searchingAddress}
                     onClick={() => void handleSearchAddress()}
-                    className="h-9 px-3.5 rounded-xl bg-[#173F35] text-[#FAF8F4] text-xs font-medium hover:bg-[#102E26] disabled:opacity-60 whitespace-nowrap cursor-pointer"
+                    className="h-9 px-3.5 rounded-xl bg-[#0E6E68] text-[#FFFBF6] text-xs font-medium hover:bg-[#0A5652] disabled:opacity-60 whitespace-nowrap cursor-pointer"
                   >
                     {searchingAddress ? 'Buscando...' : 'Buscar dirección'}
                   </button>
                 </div>
 
                 {addressResults.length > 0 && (
-                  <ul className="rounded-xl border border-[#E2DACB] bg-white divide-y divide-[#EFEAE0] overflow-hidden">
+                  <ul className="rounded-xl border border-[#E8D9C8] bg-white divide-y divide-[#F8EFE4] overflow-hidden">
                     {addressResults.map((place, i) => (
                       <li key={`${place.lat}-${place.lng}-${i}`}>
                         <button
                           type="button"
                           onClick={() => handleApplyPlace(place)}
-                          className="w-full text-left px-3 py-2 text-xs text-[#1E2B26] hover:bg-[#E3ECE6]/60 transition-colors cursor-pointer"
+                          className="w-full text-left px-3 py-2 text-xs text-[#26201D] hover:bg-[#E0F4F1]/60 transition-colors cursor-pointer"
                         >
                           {place.label}
                         </button>
@@ -502,7 +502,7 @@ export function FinderView({
                 )}
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                  <span className="text-[#55665E]">
+                  <span className="text-[#63564E]">
                     {phoneFix
                       ? phoneFix.manualConfirmed
                         ? 'Punto confirmado manualmente (precisión óptima ≤60 m)'
@@ -512,7 +512,7 @@ export function FinderView({
                   <button
                     type="button"
                     onClick={() => setShowPinMap((prev) => !prev)}
-                    className="font-medium text-[#173F35] hover:text-[#5E8B76] underline underline-offset-2 cursor-pointer"
+                    className="font-medium text-[#0E6E68] hover:text-[#14857C] underline underline-offset-2 cursor-pointer"
                   >
                     {showPinMap ? 'Ocultar mapa' : 'Ajustar punto exacto en el mapa'}
                   </button>
@@ -566,7 +566,7 @@ export function FinderView({
                       }
                       heightClass="h-52"
                     />
-                    <p className="text-[11px] text-[#55665E]">
+                    <p className="text-[11px] text-[#63564E]">
                       Usá la rueda del mouse o pellizcá para acercar y tocá el mapa donde viste a la mascota.
                     </p>
                   </div>
@@ -579,7 +579,7 @@ export function FinderView({
             <button
               type="button"
               onClick={() => onOpenPetCode(DEMO_PET_CODE, 'nfc', phoneFix)}
-              className="inline-flex items-center gap-2 text-xs font-medium text-[#173F35] hover:text-[#5E8B76] underline underline-offset-4 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 text-xs font-medium text-[#0E6E68] hover:text-[#14857C] underline underline-offset-4 transition-colors cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>Probar simulación NFC interactiva (DEMO-LUNA)</span>
@@ -588,19 +588,19 @@ export function FinderView({
         </div>
 
         {/* Animated NFC Scanner Card */}
-        <div className="lg:col-span-5 bg-[#173F35] text-[#FAF8F4] rounded-[2rem] p-8 flex flex-col items-center justify-center text-center relative overflow-hidden">
+        <div className="lg:col-span-5 bg-[#0E6E68] text-[#FFFBF6] rounded-[2rem] p-8 flex flex-col items-center justify-center text-center relative overflow-hidden">
           <div className="relative w-32 h-32 flex items-center justify-center mb-5">
             {scanningNfc && (
               <>
                 <motion.span
                   animate={{ scale: [1, 1.9], opacity: [0.55, 0] }}
                   transition={{ duration: 1.8, repeat: Infinity, ease: 'easeOut' }}
-                  className="absolute inset-0 rounded-full border border-[#D5E3DA]"
+                  className="absolute inset-0 rounded-full border border-[#BCE6DF]"
                 />
                 <motion.span
                   animate={{ scale: [1, 1.5], opacity: [0.65, 0] }}
                   transition={{ duration: 1.8, repeat: Infinity, ease: 'easeOut', delay: 0.45 }}
-                  className="absolute inset-0 rounded-full border border-[#D5E3DA]"
+                  className="absolute inset-0 rounded-full border border-[#BCE6DF]"
                 />
               </>
             )}
@@ -608,17 +608,17 @@ export function FinderView({
               type="button"
               onClick={handleToggleNfcScan}
               whileTap={{ scale: 0.94 }}
-              className="relative z-10 w-24 h-24 rounded-full bg-[#FAF8F4]/12 border border-[#FAF8F4]/25 flex items-center justify-center hover:bg-[#FAF8F4]/20 transition-colors cursor-pointer"
+              className="relative z-10 w-24 h-24 rounded-full bg-[#FFFBF6]/12 border border-[#FFFBF6]/25 flex items-center justify-center hover:bg-[#FFFBF6]/20 transition-colors cursor-pointer"
               aria-label={scanningNfc ? 'Detener lectura NFC' : 'Activar lector NFC'}
             >
-              <SmartphoneNfc className="w-10 h-10 text-[#FAF8F4]" />
+              <SmartphoneNfc className="w-10 h-10 text-[#FFFBF6]" />
             </motion.button>
           </div>
 
           <h2 className="font-display text-2xl font-semibold mb-2">
             {scanningNfc ? 'Escuchando etiqueta NFC...' : 'Lector NFC directo'}
           </h2>
-          <p className="text-xs text-[#D5E3DA] max-w-xs leading-relaxed mb-5">
+          <p className="text-xs text-[#BCE6DF] max-w-xs leading-relaxed mb-5">
             {scanningNfc
               ? 'Acercá la parte trasera de tu teléfono al collar HUELLITAS.'
               : 'Disponible en Android con Chrome. En iPhone o escritorio, acercá el collar al lector nativo o escribí el código.'}
@@ -626,7 +626,7 @@ export function FinderView({
           <button
             type="button"
             onClick={handleToggleNfcScan}
-            className="px-5 py-2.5 rounded-xl bg-[#FAF8F4] text-[#173F35] text-xs font-medium hover:bg-[#EFEAE0] transition-colors cursor-pointer"
+            className="px-5 py-2.5 rounded-xl bg-[#FFFBF6] text-[#0E6E68] text-xs font-medium hover:bg-[#F8EFE4] transition-colors cursor-pointer"
           >
             {scanningNfc ? 'Cancelar escaneo' : 'Activar lector NFC'}
           </button>
@@ -637,14 +637,14 @@ export function FinderView({
       <section>
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
           <div>
-            <p className="text-xs font-medium text-[#5E8B76] mb-1">Alertas comunitarias activas</p>
-            <h2 className="font-display text-2xl md:text-3xl font-semibold text-[#173F35]">
+            <p className="text-xs font-medium text-[#14857C] mb-1">Alertas comunitarias activas</p>
+            <h2 className="font-display text-2xl md:text-3xl font-semibold text-[#0E6E68]">
               Mascotas que buscan volver a casa
             </h2>
           </div>
 
           {/* Interactive Filter Controls */}
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-[#EFEAE0] border border-[#E2DACB] w-fit">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-[#F8EFE4] border border-[#E8D9C8] w-fit">
             {(
               [
                 { id: 'all', label: 'Todas' },
@@ -659,8 +659,8 @@ export function FinderView({
                 onClick={() => setSpeciesFilter(tab.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   speciesFilter === tab.id
-                    ? 'bg-white text-[#173F35] shadow-sm'
-                    : 'text-[#55665E] hover:text-[#173F35]'
+                    ? 'bg-white text-[#0E6E68] shadow-sm'
+                    : 'text-[#63564E] hover:text-[#0E6E68]'
                 }`}
               >
                 {tab.label}
@@ -674,26 +674,26 @@ export function FinderView({
             {[0, 1, 2].map((i) => (
               <div
                 key={i}
-                className="rounded-3xl bg-[#EFEAE0]/70 border border-[#E2DACB] h-72 animate-pulse"
+                className="rounded-3xl bg-[#F8EFE4]/70 border border-[#E8D9C8] h-72 animate-pulse"
               />
             ))}
           </div>
         ) : filteredLost.length === 0 ? (
-          <div className="rounded-3xl bg-white border border-[#E2DACB] p-10 text-center">
-            <div className="w-12 h-12 mx-auto rounded-2xl bg-[#E3ECE6] text-[#173F35] flex items-center justify-center mb-4">
+          <div className="rounded-3xl bg-white border border-[#E8D9C8] p-10 text-center">
+            <div className="w-12 h-12 mx-auto rounded-2xl bg-[#E0F4F1] text-[#0E6E68] flex items-center justify-center mb-4">
               <PawMark className="w-6 h-6" />
             </div>
-            <h3 className="font-display text-xl font-semibold text-[#173F35] mb-2">
+            <h3 className="font-display text-xl font-semibold text-[#0E6E68] mb-2">
               No hay alertas activas en esta categoría
             </h3>
-            <p className="text-sm text-[#55665E] max-w-md mx-auto mb-5">
+            <p className="text-sm text-[#63564E] max-w-md mx-auto mb-5">
               Cuando un propietario active el aviso de búsqueda en HUELLITAS, su ficha pública
               aparecerá aquí al instante.
             </p>
             <button
               type="button"
               onClick={() => onOpenPetCode(DEMO_PET_CODE, 'nfc')}
-              className="px-5 py-2.5 rounded-xl bg-[#173F35] text-[#FAF8F4] text-sm font-medium hover:bg-[#102E26] transition-colors cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-[#0E6E68] text-[#FFFBF6] text-sm font-medium hover:bg-[#0A5652] transition-colors cursor-pointer"
             >
               Ver ejemplo interactivo de ficha NFC
             </button>
@@ -718,9 +718,9 @@ export function FinderView({
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: idx * 0.05, duration: 0.4 }}
                   whileHover={{ y: -4 }}
-                  className="group text-left rounded-3xl overflow-hidden bg-white border border-[#E2DACB] hover:border-[#5E8B76] transition-colors flex flex-col cursor-pointer"
+                  className="group text-left rounded-3xl overflow-hidden bg-white border border-[#E8D9C8] hover:border-[#14857C] transition-colors flex flex-col cursor-pointer"
                 >
-                  <div className="aspect-[4/3] w-full overflow-hidden bg-[#EFEAE0]">
+                  <div className="aspect-[4/3] w-full overflow-hidden bg-[#F8EFE4]">
                     <SafeImage
                       src={pet.photoUrl}
                       alt={`Fotografía de ${pet.name}`}
@@ -730,28 +730,28 @@ export function FinderView({
                   </div>
                   <div className="p-5 flex-1 flex flex-col justify-between gap-3">
                     <div>
-                      <div className="text-xs text-[#9A3412] font-medium mb-1">
+                      <div className="text-xs text-[#B33628] font-medium mb-1">
                         Alerta activa · {SPECIES_LABELS[pet.species]}
                       </div>
-                      <h3 className="font-display text-xl font-semibold text-[#173F35] mb-1">
+                      <h3 className="font-display text-xl font-semibold text-[#0E6E68] mb-1">
                         {pet.name}
                       </h3>
-                      <p className="text-xs text-[#55665E] mb-2">
+                      <p className="text-xs text-[#63564E] mb-2">
                         {[pet.breed, pet.color, pet.age].filter(Boolean).join(' · ') || 'Sin detalles adicionales'}
                       </p>
                       {pet.traits && (
-                        <p className="text-xs text-[#1E2B26]/85 line-clamp-2 leading-relaxed">
+                        <p className="text-xs text-[#26201D]/85 line-clamp-2 leading-relaxed">
                           {pet.traits}
                         </p>
                       )}
                     </div>
-                    <div className="pt-3 border-t border-[#EFEAE0] space-y-2.5">
-                      <div className="flex items-center justify-between gap-2 text-xs text-[#55665E]">
+                    <div className="pt-3 border-t border-[#F8EFE4] space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 text-xs text-[#63564E]">
                         <span className="inline-flex items-center gap-1 truncate">
-                          <MapPin className="w-3.5 h-3.5 text-[#B45309] shrink-0" />
+                          <MapPin className="w-3.5 h-3.5 text-[#D44A3A] shrink-0" />
                           <span className="truncate">{pet.approxAreaName || 'Zona aproximada'}</span>
                         </span>
-                        <span className="font-mono text-[#173F35] shrink-0">{pet.petCode}</span>
+                        <span className="font-mono text-[#0E6E68] shrink-0">{pet.petCode}</span>
                       </div>
                       {waPhone && (
                         <a
@@ -761,7 +761,7 @@ export function FinderView({
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                          className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[#173F35] text-[#FAF8F4] text-xs font-medium hover:bg-[#102E26] transition-colors"
+                          className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[#0E6E68] text-[#FFFBF6] text-xs font-medium hover:bg-[#0A5652] transition-colors"
                         >
                           <MessageCircle className="w-3.5 h-3.5" />
                           <span>WhatsApp</span>

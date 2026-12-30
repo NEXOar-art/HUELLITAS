@@ -25,25 +25,25 @@ function renderBootFallback(container: HTMLElement) {
   container.textContent = '';
   const wrapper = document.createElement('div');
   wrapper.className =
-    'min-h-screen bg-[#FAF8F4] text-[#1E2B26] flex items-center justify-center p-6';
+    'min-h-screen bg-[#FFFBF6] text-[#26201D] flex items-center justify-center p-6';
 
   const card = document.createElement('div');
   card.className =
-    'max-w-md w-full bg-white border border-[#E2DACB] rounded-3xl p-8 text-center';
+    'max-w-md w-full bg-white border border-[#E8D9C8] rounded-3xl p-8 text-center';
 
   const title = document.createElement('h1');
-  title.className = 'font-display text-2xl font-semibold text-[#173F35] mb-3';
+  title.className = 'font-display text-2xl font-semibold text-[#0E6E68] mb-3';
   title.textContent = 'HUELLITAS necesita recargar';
 
   const desc = document.createElement('p');
-  desc.className = 'text-sm text-[#55665E] leading-relaxed mb-6';
+  desc.className = 'text-sm text-[#63564E] leading-relaxed mb-6';
   desc.textContent =
     'No pudimos iniciar la aplicación correctamente. Tocá el botón para limpiar la caché local y volver a abrir HUELLITAS.';
 
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className =
-    'px-6 py-3 rounded-xl bg-[#173F35] text-white text-sm font-medium hover:bg-[#102E26] transition-colors cursor-pointer';
+    'px-6 py-3 rounded-xl bg-[#0E6E68] text-white text-sm font-medium hover:bg-[#0A5652] transition-colors cursor-pointer';
   btn.textContent = 'Recargar HUELLITAS';
   btn.addEventListener('click', () => {
     if ('serviceWorker' in navigator) {

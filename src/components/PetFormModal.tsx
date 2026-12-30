@@ -402,7 +402,7 @@ export function PetFormModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-[#173F35]/45 backdrop-blur-xs md:p-4"
+          className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-[#0E6E68]/45 backdrop-blur-xs md:p-4"
           onClick={onClose}
         >
           <motion.div
@@ -411,14 +411,14 @@ export function PetFormModal({
             exit={{ opacity: 0, y: 30, scale: 0.98 }}
             transition={{ type: 'spring', stiffness: 360, damping: 32 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-t-3xl md:rounded-3xl bg-[#FAF8F4] border border-[#E2DACB] p-6 md:p-8 shadow-2xl"
+            className="w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-t-3xl md:rounded-3xl bg-[#FFFBF6] border border-[#E8D9C8] p-6 md:p-8 shadow-2xl"
           >
             <div className="flex items-start justify-between gap-4 mb-6">
               <div>
-                <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#5E8B76] mb-1">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#14857C] mb-1">
                   <span>HUELLITAS · Identificación del collar</span>
                 </div>
-                <h2 className="font-display text-2xl font-semibold text-[#173F35]">
+                <h2 className="font-display text-2xl font-semibold text-[#0E6E68]">
                   {isEditing ? `Editar ficha de ${editingPet?.name}` : 'Registrar nueva mascota'}
                 </h2>
               </div>
@@ -426,23 +426,23 @@ export function PetFormModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Cerrar formulario"
-                className="p-2 rounded-full text-[#55665E] hover:bg-[#EFEAE0] cursor-pointer"
+                className="p-2 rounded-full text-[#63564E] hover:bg-[#F8EFE4] cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {error && (
-              <div className="mb-5 rounded-2xl border border-[#E7C28D] bg-[#FEF3E2] px-4 py-3 text-xs text-[#7C3508]">
+              <div className="mb-5 rounded-2xl border border-[#F4B8AE] bg-[#FFF0EC] px-4 py-3 text-xs text-[#8F2C20]">
                 {error}
               </div>
             )}
 
             <form onSubmit={handleSubmit} className="space-y-6">
               {/* Collar Code section */}
-              <div className="rounded-2xl bg-[#E3ECE6]/75 border border-[#C9D6CE] p-5 space-y-2.5">
+              <div className="rounded-2xl bg-[#E0F4F1]/75 border border-[#9FD5CC] p-5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="text-xs font-semibold text-[#173F35]">
+                  <label className="text-xs font-semibold text-[#0E6E68]">
                     Código alfanumérico impreso en el collar *
                   </label>
                   {!isEditing && (
@@ -452,7 +452,7 @@ export function PetFormModal({
                         const next = findNextAvailableCode(usedPetCodes || new Set());
                         if (next) setPetCode(next.code);
                       }}
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#173F35] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0E6E68] hover:underline cursor-pointer"
                     >
                       <RefreshCw className="w-3 h-3" />
                       <span>Usar código disponible sugerido</span>
@@ -467,28 +467,28 @@ export function PetFormModal({
                   value={petCode}
                   onChange={(e) => setPetCode(e.target.value.toUpperCase())}
                   placeholder="Ej.: HL-0001-XXXX"
-                  className="w-full h-11 px-4 rounded-xl border border-[#C9D6CE] bg-white font-mono text-sm font-semibold tracking-wider text-[#173F35] disabled:bg-[#EFEAE0] focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
+                  className="w-full h-11 px-4 rounded-xl border border-[#9FD5CC] bg-white font-mono text-sm font-semibold tracking-wider text-[#0E6E68] disabled:bg-[#F8EFE4] focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/20"
                 />
                 {!isEditing && (
                   <p className="text-[11px]">
                     {codeStatus === 'checking' && (
-                      <span className="text-[#55665E]">Verificando disponibilidad del código...</span>
+                      <span className="text-[#63564E]">Verificando disponibilidad del código...</span>
                     )}
                     {codeStatus === 'available' && (
-                      <span className="inline-flex items-center gap-1 text-[#173F35] font-medium">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[#5E8B76]" />
+                      <span className="inline-flex items-center gap-1 text-[#0E6E68] font-medium">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#14857C]" />
                         {isOfficialCode(petCode)
                           ? 'Código oficial de HUELLITAS disponible.'
                           : 'Código disponible para registrar.'}
                       </span>
                     )}
                     {codeStatus === 'taken' && (
-                      <span className="text-[#9A3412] font-medium">
+                      <span className="text-[#B33628] font-medium">
                         Este código ya está asignado a otra mascota. Revisá el collar o elegí otro.
                       </span>
                     )}
                     {codeStatus === 'invalid' && (
-                      <span className="text-[#9A3412]">
+                      <span className="text-[#B33628]">
                         Usá entre 4 y 32 caracteres (solo letras, números y guiones).
                       </span>
                     )}
@@ -497,12 +497,12 @@ export function PetFormModal({
               </div>
 
               {/* Photo section */}
-              <div className="rounded-2xl bg-white border border-[#E2DACB] p-5">
-                <h3 className="text-xs font-semibold text-[#173F35] mb-3">
+              <div className="rounded-2xl bg-white border border-[#E8D9C8] p-5">
+                <h3 className="text-xs font-semibold text-[#0E6E68] mb-3">
                   Fotografía de tu mascota
                 </h3>
                 <div className="flex flex-col sm:flex-row gap-4 items-start">
-                  <div className="w-28 h-28 rounded-2xl overflow-hidden bg-[#EFEAE0] border border-[#E2DACB] shrink-0">
+                  <div className="w-28 h-28 rounded-2xl overflow-hidden bg-[#F8EFE4] border border-[#E8D9C8] shrink-0">
                     <SafeImage
                       src={photoPreview}
                       alt="Vista previa"
@@ -511,7 +511,7 @@ export function PetFormModal({
                   </div>
                   <div className="flex-1 space-y-3 w-full">
                     <div className="flex flex-wrap gap-2">
-                      <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#173F35] text-[#FAF8F4] text-xs font-medium hover:bg-[#102E26] cursor-pointer transition-colors">
+                      <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#0E6E68] text-[#FFFBF6] text-xs font-medium hover:bg-[#0A5652] cursor-pointer transition-colors">
                         <Upload className="w-3.5 h-3.5" />
                         <span>{uploading ? 'Cargando foto...' : 'Cargar foto desde tu dispositivo'}</span>
                         <input
@@ -533,7 +533,7 @@ export function PetFormModal({
                           }}
                           className={`w-9 h-9 rounded-lg overflow-hidden border-2 transition-all cursor-pointer ${
                             photoUrl === preset.url
-                              ? 'border-[#173F35] scale-105'
+                              ? 'border-[#0E6E68] scale-105'
                               : 'border-transparent opacity-75 hover:opacity-100'
                           }`}
                           title={preset.label}
@@ -560,7 +560,7 @@ export function PetFormModal({
                           ? 'Foto local lista para guardar con la ficha'
                           : 'O pegá una URL HTTPS de fotografía'
                       }
-                      className="w-full h-10 px-3.5 rounded-xl border border-[#E2DACB] bg-[#FAF8F4] text-xs text-[#1E2B26] focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
+                      className="w-full h-10 px-3.5 rounded-xl border border-[#E8D9C8] bg-[#FFFBF6] text-xs text-[#26201D] focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/20"
                     />
                   </div>
                 </div>
@@ -569,7 +569,7 @@ export function PetFormModal({
               {/* Public profile fields */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-[#173F35] mb-1">Nombre *</label>
+                  <label className="block text-xs font-medium text-[#0E6E68] mb-1">Nombre *</label>
                   <input
                     required
                     type="text"
@@ -577,15 +577,15 @@ export function PetFormModal({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Ej.: Luna"
-                    className="w-full h-11 px-4 rounded-xl border border-[#D4CBB9] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
+                    className="w-full h-11 px-4 rounded-xl border border-[#DCC7B0] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/20"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#173F35] mb-1">Especie</label>
+                  <label className="block text-xs font-medium text-[#0E6E68] mb-1">Especie</label>
                   <select
                     value={species}
                     onChange={(e) => setSpecies(e.target.value as PetSpecies)}
-                    className="w-full h-11 px-3.5 rounded-xl border border-[#D4CBB9] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
+                    className="w-full h-11 px-3.5 rounded-xl border border-[#DCC7B0] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/20"
                   >
                     <option value="perro">Perro</option>
                     <option value="gato">Gato</option>
@@ -593,22 +593,22 @@ export function PetFormModal({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#173F35] mb-1">Raza</label>
+                  <label className="block text-xs font-medium text-[#0E6E68] mb-1">Raza</label>
                   <input
                     type="text"
                     maxLength={FIELD_LIMITS.breed}
                     value={breed}
                     onChange={(e) => setBreed(e.target.value)}
                     placeholder="Ej.: Mestizo / Golden"
-                    className="w-full h-11 px-4 rounded-xl border border-[#D4CBB9] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
+                    className="w-full h-11 px-4 rounded-xl border border-[#DCC7B0] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/20"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#173F35] mb-1">Tamaño</label>
+                  <label className="block text-xs font-medium text-[#0E6E68] mb-1">Tamaño</label>
                   <select
                     value={size}
                     onChange={(e) => setSize(e.target.value as PetSize)}
-                    className="w-full h-11 px-3.5 rounded-xl border border-[#D4CBB9] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
+                    className="w-full h-11 px-3.5 rounded-xl border border-[#DCC7B0] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/20"
                   >
                     <option value="pequeño">Pequeño</option>
                     <option value="mediano">Mediano</option>
@@ -616,32 +616,32 @@ export function PetFormModal({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#173F35] mb-1">Color</label>
+                  <label className="block text-xs font-medium text-[#0E6E68] mb-1">Color</label>
                   <input
                     type="text"
                     maxLength={FIELD_LIMITS.color}
                     value={color}
                     onChange={(e) => setColor(e.target.value)}
                     placeholder="Ej.: Dorado claro"
-                    className="w-full h-11 px-4 rounded-xl border border-[#D4CBB9] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
+                    className="w-full h-11 px-4 rounded-xl border border-[#DCC7B0] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/20"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#173F35] mb-1">Edad</label>
+                  <label className="block text-xs font-medium text-[#0E6E68] mb-1">Edad</label>
                   <input
                     type="text"
                     maxLength={FIELD_LIMITS.age}
                     value={age}
                     onChange={(e) => setAge(e.target.value)}
                     placeholder="Ej.: 3 años"
-                    className="w-full h-11 px-4 rounded-xl border border-[#D4CBB9] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
+                    className="w-full h-11 px-4 rounded-xl border border-[#DCC7B0] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/20"
                   />
                 </div>
               </div>
 
               <div className="space-y-4">
                 <div>
-                  <label className="block text-xs font-medium text-[#173F35] mb-1">
+                  <label className="block text-xs font-medium text-[#0E6E68] mb-1">
                     Características y señas particulares (visible al escanear)
                   </label>
                   <textarea
@@ -650,11 +650,11 @@ export function PetFormModal({
                     value={traits}
                     onChange={(e) => setTraits(e.target.value)}
                     placeholder="Ej.: Mancha blanca en el pecho, collar verde con medalla de bronce."
-                    className="w-full p-3.5 rounded-xl border border-[#D4CBB9] bg-white text-sm resize-none focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
+                    className="w-full p-3.5 rounded-xl border border-[#DCC7B0] bg-white text-sm resize-none focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/20"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#173F35] mb-1">
+                  <label className="block text-xs font-medium text-[#0E6E68] mb-1">
                     Cuidados especiales, alergias o medicación (visible al escanear)
                   </label>
                   <textarea
@@ -663,30 +663,30 @@ export function PetFormModal({
                     value={careNotes}
                     onChange={(e) => setCareNotes(e.target.value)}
                     placeholder="Ej.: Alérgico al pollo, muy dócil, necesita agua fresca."
-                    className="w-full p-3.5 rounded-xl border border-[#D4CBB9] bg-white text-sm resize-none focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
+                    className="w-full p-3.5 rounded-xl border border-[#DCC7B0] bg-white text-sm resize-none focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/20"
                   />
                 </div>
               </div>
 
               {/* Public Contact (WhatsApp only — user identity stays 100% private) */}
-              <div className="rounded-2xl bg-[#EFEAE0]/70 border border-[#E2DACB] p-5 space-y-4">
+              <div className="rounded-2xl bg-[#F8EFE4]/70 border border-[#E8D9C8] p-5 space-y-4">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <h3 className="text-xs font-semibold text-[#173F35]">
+                    <h3 className="text-xs font-semibold text-[#0E6E68]">
                       Contacto en la tarjeta pública (solo WhatsApp)
                     </h3>
-                    <p className="text-[11px] text-[#55665E]">
+                    <p className="text-[11px] text-[#63564E]">
                       Tu nombre, correo y dirección son 100% privados y nunca se muestran a otros
                       usuarios. En la ficha solo se verá la foto, el nombre de la mascota, sus
                       características, dónde se extravió y el botón de WhatsApp.
                     </p>
                   </div>
-                  <label className="inline-flex items-center gap-2 text-xs text-[#173F35] cursor-pointer shrink-0">
+                  <label className="inline-flex items-center gap-2 text-xs text-[#0E6E68] cursor-pointer shrink-0">
                     <input
                       type="checkbox"
                       checked={shareContactPublicly}
                       onChange={(e) => setShareContactPublicly(e.target.checked)}
-                      className="rounded border-[#173F35] text-[#173F35]"
+                      className="rounded border-[#0E6E68] text-[#0E6E68]"
                     />
                     <span>Mostrar siempre</span>
                   </label>
@@ -700,7 +700,7 @@ export function PetFormModal({
                     onChange={(e) => setPublicContactPhone(e.target.value)}
                     placeholder="WhatsApp (ej.: +54 9 11 ...)"
                     aria-label="Número de WhatsApp de contacto"
-                    className="h-10 px-3.5 rounded-xl border border-[#D4CBB9] bg-white text-xs focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
+                    className="h-10 px-3.5 rounded-xl border border-[#DCC7B0] bg-white text-xs focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/20"
                   />
                   <input
                     type="text"
@@ -709,7 +709,7 @@ export function PetFormModal({
                     onChange={(e) => setApproxAreaName(e.target.value)}
                     placeholder="¿Dónde se extravió? (barrio / zona)"
                     aria-label="Zona aproximada donde se extravió"
-                    className="h-10 px-3.5 rounded-xl border border-[#D4CBB9] bg-white text-xs focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
+                    className="h-10 px-3.5 rounded-xl border border-[#DCC7B0] bg-white text-xs focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/20"
                   />
                 </div>
 
@@ -719,18 +719,18 @@ export function PetFormModal({
                   value={rewardNote}
                   onChange={(e) => setRewardNote(e.target.value)}
                   placeholder="Nota adicional para ayudar a ubicarla (opcional)"
-                  className="w-full h-10 px-3.5 rounded-xl border border-[#D4CBB9] bg-white text-xs focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
+                  className="w-full h-10 px-3.5 rounded-xl border border-[#DCC7B0] bg-white text-xs focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/20"
                 />
               </div>
 
               {/* Private Home Location (stored ONLY in petPrivate) */}
-              <div className="rounded-2xl bg-white border border-[#E2DACB] p-5 space-y-4">
+              <div className="rounded-2xl bg-white border border-[#E8D9C8] p-5 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-xs font-semibold text-[#173F35]">
+                    <h3 className="text-xs font-semibold text-[#0E6E68]">
                       Datos privados y ubicación exacta del hogar (solo vos)
                     </h3>
-                    <p className="text-[11px] text-[#55665E]">
+                    <p className="text-[11px] text-[#63564E]">
                       Nunca se muestran al público. HUELLITAS desplaza la posición para el mapa público aproximado.
                     </p>
                   </div>
@@ -738,7 +738,7 @@ export function PetFormModal({
                     type="button"
                     disabled={calibratingGps}
                     onClick={() => void handleUseMyGps()}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E3ECE6] text-[#173F35] text-xs font-medium hover:bg-[#D5E3DA] disabled:opacity-65 shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#E0F4F1] text-[#0E6E68] text-xs font-medium hover:bg-[#BCE6DF] disabled:opacity-65 shrink-0 cursor-pointer"
                   >
                     <MapPin className="w-3.5 h-3.5" />
                     <span>{calibratingGps ? gpsProgress || 'Calibrando GPS...' : 'Usar mi GPS exacto'}</span>
@@ -770,7 +770,7 @@ export function PetFormModal({
                     value={exactHomeAddress}
                     onChange={(e) => setExactHomeAddress(e.target.value)}
                     placeholder="Dirección exacta privada"
-                    className="h-10 px-3.5 rounded-xl border border-[#E2DACB] bg-[#FAF8F4] text-xs focus:outline-none"
+                    className="h-10 px-3.5 rounded-xl border border-[#E8D9C8] bg-[#FFFBF6] text-xs focus:outline-none"
                   />
                   <input
                     type="text"
@@ -778,7 +778,7 @@ export function PetFormModal({
                     value={microchipId}
                     onChange={(e) => setMicrochipId(e.target.value)}
                     placeholder="Número de microchip (privado)"
-                    className="h-10 px-3.5 rounded-xl border border-[#E2DACB] bg-[#FAF8F4] text-xs focus:outline-none"
+                    className="h-10 px-3.5 rounded-xl border border-[#E8D9C8] bg-[#FFFBF6] text-xs focus:outline-none"
                   />
                   <input
                     type="text"
@@ -786,7 +786,7 @@ export function PetFormModal({
                     value={vetName}
                     onChange={(e) => setVetName(e.target.value)}
                     placeholder="Veterinaria de confianza"
-                    className="h-10 px-3.5 rounded-xl border border-[#E2DACB] bg-[#FAF8F4] text-xs focus:outline-none"
+                    className="h-10 px-3.5 rounded-xl border border-[#E8D9C8] bg-[#FFFBF6] text-xs focus:outline-none"
                   />
                   <input
                     type="tel"
@@ -794,7 +794,7 @@ export function PetFormModal({
                     value={vetPhone}
                     onChange={(e) => setVetPhone(e.target.value)}
                     placeholder="Teléfono veterinario"
-                    className="h-10 px-3.5 rounded-xl border border-[#E2DACB] bg-[#FAF8F4] text-xs focus:outline-none"
+                    className="h-10 px-3.5 rounded-xl border border-[#E8D9C8] bg-[#FFFBF6] text-xs focus:outline-none"
                   />
                 </div>
               </div>
@@ -803,14 +803,14 @@ export function PetFormModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-5 py-2.5 rounded-xl border border-[#E2DACB] bg-white text-sm font-medium text-[#55665E] hover:text-[#173F35] cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl border border-[#E8D9C8] bg-white text-sm font-medium text-[#63564E] hover:text-[#0E6E68] cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={saving || uploading}
-                  className="px-6 py-2.5 rounded-xl bg-[#173F35] text-[#FAF8F4] text-sm font-medium hover:bg-[#102E26] disabled:opacity-60 transition-colors cursor-pointer"
+                  className="px-6 py-2.5 rounded-xl bg-[#0E6E68] text-[#FFFBF6] text-sm font-medium hover:bg-[#0A5652] disabled:opacity-60 transition-colors cursor-pointer"
                 >
                   {saving
                     ? 'Guardando...'

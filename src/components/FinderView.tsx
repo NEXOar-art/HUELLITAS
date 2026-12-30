@@ -2,6 +2,8 @@ import { collection, getDocs, limit, query, where } from 'firebase/firestore';
 import { motion } from 'framer-motion';
 import {
   ArrowRight,
+  CheckCircle2,
+  Crosshair,
   MapPin,
   MessageCircle,
   Search,
@@ -10,6 +12,11 @@ import {
 } from 'lucide-react';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  captureHighAccuracyPosition,
+  getAccuracyLabel,
+  HighAccuracyFix,
+} from '../lib/geolocation';
 import { isWebNfcSupported, startNfcScan } from '../lib/nfc';
 import {
   DEMO_PET_CODE,
@@ -18,11 +25,16 @@ import {
   sanitizePhoneForWhatsApp,
 } from '../lib/utils';
 import { Pet, PetSpecies, SPECIES_LABELS } from '../types';
+import { HuellitasMap } from './HuellitasMap';
 import { PawMark } from './PawMark';
 import { SafeImage } from './SafeImage';
 
 interface FinderViewProps {
-  onOpenPetCode: (code: string, source?: 'nfc' | 'qr' | 'web') => void;
+  onOpenPetCode: (
+    code: string,
+    source?: 'nfc' | 'qr' | 'web',
+    gpsFix?: HighAccuracyFix | null
+  ) => void;
   onNotify: (msg: string, tone?: 'success' | 'info' | 'warning') => void;
   entrySource?: 'nfc' | 'qr' | 'web';
   autoFocusCode?: boolean;
@@ -38,7 +50,12 @@ export function FinderView({
   const [codeError, setCodeError] = useState('');
   const [scanningNfc, setScanningNfc] = useState(false);
   const scanAbortRef = useRef<AbortController | null>(null);
+  const gpsAbortRef = useRef<AbortController | null>(null);
   const codeInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [gpsStatus, setGpsStatus] = useState<'idle' | 'locating' | 'ready' | 'error'>('idle');
+  const [phoneFix, setPhoneFix] = useState<HighAccuracyFix | null>(null);
+  const [showPinMap, setShowPinMap] = useState(false);
 
   const [lostPets, setLostPets] = useState<Pet[]>([]);
   const [loadingLost, setLoadingLost] = useState(true);
@@ -84,8 +101,52 @@ export function FinderView({
     return () => {
       cancelled = true;
       scanAbortRef.current?.abort();
+      gpsAbortRef.current?.abort();
     };
   }, []);
+
+  const handleCapturePhoneGps = async () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setGpsStatus('error');
+      onNotify('Tu navegador no admite geolocalización del celular.', 'warning');
+      return;
+    }
+
+    gpsAbortRef.current?.abort();
+    const controller = new AbortController();
+    gpsAbortRef.current = controller;
+
+    setGpsStatus('locating');
+    const res = await captureHighAccuracyPosition({
+      targetAccuracyMeters: 10,
+      minSamples: 3,
+      targetSamples: 5,
+      maxWaitMs: 14000,
+      signal: controller.signal,
+      onProgress: (partial) => {
+        setPhoneFix(partial);
+      },
+    });
+
+    if (controller.signal.aborted) return;
+
+    if (res.ok) {
+      setPhoneFix(res.fix);
+      setGpsStatus('ready');
+      onNotify(
+        `Ubicación exacta del celular lista (±${res.fix.accuracy} m · ${res.fix.usedSamplesCount}/${res.fix.samplesCount} lecturas).`,
+        'success'
+      );
+    } else {
+      setGpsStatus(phoneFix ? 'ready' : 'error');
+      onNotify(
+        res.reason === 'denied'
+          ? 'Permití el acceso al GPS en tu navegador para compartir la ubicación exacta.'
+          : 'No pudimos fijar el GPS todavía. Probá al aire libre o tocá el botón de nuevo.',
+        'warning'
+      );
+    }
+  };
 
   const handleSubmitCode = (e: FormEvent) => {
     e.preventDefault();
@@ -109,7 +170,7 @@ export function FinderView({
       return;
     }
     setCodeError('');
-    onOpenPetCode(normalized, entrySource === 'nfc' ? 'nfc' : 'web');
+    onOpenPetCode(normalized, entrySource === 'nfc' ? 'nfc' : 'web', phoneFix);
   };
 
   const handleToggleNfcScan = () => {
@@ -151,7 +212,7 @@ export function FinderView({
         }
         if (isValidPetCodeFormat(extracted)) {
           onNotify('Etiqueta HUELLITAS detectada.', 'success');
-          onOpenPetCode(extracted, 'nfc');
+          onOpenPetCode(extracted, 'nfc', phoneFix);
         } else {
           onNotify('Collar NFC detectado. Ingresá el código impreso en el collar para abrir la ficha.', 'info');
           codeInputRef.current?.focus();
@@ -229,10 +290,126 @@ export function FinderView({
             )}
           </form>
 
+          {/* Optional Phone Exact GPS Calibration inside "Te Encontré" */}
+          <div className="mt-5 rounded-2xl bg-[#FAF8F4] border border-[#E2DACB] p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <div
+                  className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
+                    gpsStatus === 'ready'
+                      ? 'bg-[#E3ECE6] text-[#173F35]'
+                      : 'bg-[#EFEAE0] text-[#5E8B76]'
+                  }`}
+                >
+                  {gpsStatus === 'ready' ? (
+                    <CheckCircle2 className="w-4 h-4" />
+                  ) : (
+                    <Crosshair className="w-4 h-4" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[#173F35]">
+                    {gpsStatus === 'locating'
+                      ? phoneFix
+                        ? `Calibrando GPS (${phoneFix.samplesCount}/${phoneFix.targetSamples}) · ±${phoneFix.accuracy} m...`
+                        : 'Obteniendo ubicación exacta del celular...'
+                      : gpsStatus === 'ready' && phoneFix
+                      ? `Ubicación lista (±${phoneFix.accuracy} m · ${getAccuracyLabel(phoneFix.accuracy)})`
+                      : 'Ubicación exacta del celular (opcional)'}
+                  </p>
+                  <p className="text-[11px] text-[#55665E] leading-relaxed">
+                    {gpsStatus === 'ready' && phoneFix
+                      ? `${phoneFix.lat.toFixed(6)}, ${phoneFix.lng.toFixed(6)} · Se enviará solo al dueño al abrir la ficha.`
+                      : 'Activala antes de ingresar el código para enviar con máxima exactitud dónde está la mascota.'}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={gpsStatus === 'locating'}
+                onClick={() => void handleCapturePhoneGps()}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#E3ECE6] text-[#173F35] text-xs font-medium hover:bg-[#D5E3DA] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Crosshair className={`w-3.5 h-3.5 ${gpsStatus === 'locating' ? 'animate-spin' : ''}`} />
+                <span>
+                  {gpsStatus === 'locating'
+                    ? 'Ubicando...'
+                    : gpsStatus === 'ready'
+                    ? 'Recalibrar GPS'
+                    : 'Usar GPS del celular'}
+                </span>
+              </button>
+            </div>
+
+            {gpsStatus === 'error' && (
+              <p className="text-[11px] text-[#9A3412]">
+                No pudimos leer el GPS. Revisá los permisos de ubicación del navegador o probá abrir directamente la ficha.
+              </p>
+            )}
+
+            {phoneFix && (
+              <div className="pt-2 border-t border-[#EFEAE0] space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span className="text-[#55665E]">
+                    {phoneFix.usedSamplesCount}/{phoneFix.samplesCount} lecturas promediadas para mayor precisión
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowPinMap((prev) => !prev)}
+                    className="font-medium text-[#173F35] hover:text-[#5E8B76] underline underline-offset-2 cursor-pointer"
+                  >
+                    {showPinMap ? 'Ocultar mapa' : 'Ajustar punto exacto en el mapa'}
+                  </button>
+                </div>
+
+                {showPinMap && (
+                  <div className="space-y-1.5">
+                    <HuellitasMap
+                      center={{ lat: phoneFix.lat, lng: phoneFix.lng }}
+                      zoom={17}
+                      mode="picker"
+                      onPickLocation={(coords) => {
+                        setPhoneFix((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                lat: Number(coords.lat.toFixed(6)),
+                                lng: Number(coords.lng.toFixed(6)),
+                                accuracy: Math.min(prev.accuracy, 5),
+                                timestamp: Date.now(),
+                              }
+                            : prev
+                        );
+                        onNotify('Punto exacto ajustado manualmente en el mapa.', 'success');
+                      }}
+                      markers={[
+                        {
+                          id: 'finder-pin',
+                          lat: phoneFix.lat,
+                          lng: phoneFix.lng,
+                          label: 'Lugar exacto donde está la mascota',
+                          sublabel: `Precisión ±${phoneFix.accuracy} m`,
+                          kind: 'sighting',
+                          accuracyMeters: phoneFix.accuracy,
+                          pulsing: true,
+                        },
+                      ]}
+                      heightClass="h-48"
+                    />
+                    <p className="text-[11px] text-[#55665E]">
+                      Tocá el mapa si querés mover el pin al lugar exacto donde la encontraste.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <button
               type="button"
-              onClick={() => onOpenPetCode(DEMO_PET_CODE, 'nfc')}
+              onClick={() => onOpenPetCode(DEMO_PET_CODE, 'nfc', phoneFix)}
               className="inline-flex items-center gap-2 text-xs font-medium text-[#173F35] hover:text-[#5E8B76] underline underline-offset-4 transition-colors cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" />
@@ -361,11 +538,11 @@ export function FinderView({
                   key={pet.petCode}
                   role="button"
                   tabIndex={0}
-                  onClick={() => onOpenPetCode(pet.petCode, 'web')}
+                  onClick={() => onOpenPetCode(pet.petCode, 'web', phoneFix)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      onOpenPetCode(pet.petCode, 'web');
+                      onOpenPetCode(pet.petCode, 'web', phoneFix);
                     }
                   }}
                   initial={{ opacity: 0, y: 16 }}

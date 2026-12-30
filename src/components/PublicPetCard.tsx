@@ -22,7 +22,11 @@ import {
 } from 'lucide-react';
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
-import { captureHighAccuracyPosition, getAccuracyLabel } from '../lib/geolocation';
+import {
+  captureHighAccuracyPosition,
+  getAccuracyLabel,
+  HighAccuracyFix,
+} from '../lib/geolocation';
 import {
   clampString,
   DEMO_PET,
@@ -49,6 +53,7 @@ import { SafeImage } from './SafeImage';
 interface PublicPetCardProps {
   petCode: string;
   source?: SightingSource;
+  initialGpsFix?: HighAccuracyFix | null;
   onBack: () => void;
   onNotify: (msg: string, tone?: 'success' | 'info' | 'warning') => void;
 }
@@ -58,6 +63,7 @@ type GeoState = 'idle' | 'requesting' | 'registered' | 'paused' | 'denied' | 'un
 export function PublicPetCard({
   petCode,
   source = 'nfc',
+  initialGpsFix = null,
   onBack,
   onNotify,
 }: PublicPetCardProps) {
@@ -158,44 +164,10 @@ export function PublicPetCard({
     };
   }, [petCode, isDemo]);
 
-  const runHighAccuracyCapture = useCallback(
-    async (targetPet: Pet) => {
+  const persistSightingFix = useCallback(
+    async (targetPet: Pet, fix: HighAccuracyFix) => {
       if (!targetPet.alertsEnabled) {
         setGeoState('paused');
-        return;
-      }
-      if (typeof navigator === 'undefined' || !navigator.geolocation) {
-        setGeoState('unavailable');
-        return;
-      }
-
-      geoAbortRef.current?.abort();
-      const controller = new AbortController();
-      geoAbortRef.current = controller;
-
-      setGeoState('requesting');
-      setLiveAccuracy(null);
-      setLiveProgress(null);
-
-      const res = await captureHighAccuracyPosition({
-        targetAccuracyMeters: 12,
-        minSamples: 3,
-        targetSamples: 5,
-        maxWaitMs: 14000,
-        signal: controller.signal,
-        onProgress: (partial) => {
-          setLiveAccuracy(Math.round(partial.accuracy));
-          setLiveProgress({
-            count: partial.samplesCount,
-            target: partial.targetSamples,
-          });
-        },
-      });
-
-      if (controller.signal.aborted) return;
-
-      if (!res.ok) {
-        setGeoState(res.reason === 'unavailable' ? 'unavailable' : 'denied');
         return;
       }
 
@@ -205,10 +177,10 @@ export function PublicPetCard({
         accuracy,
         samplesCount,
         usedSamplesCount,
-      } = res.fix;
+      } = fix;
       const approx = jitterCoordinates(exactLat, exactLng);
       setLiveAccuracy(accuracy);
-      setLiveProgress({ count: samplesCount, target: res.fix.targetSamples });
+      setLiveProgress({ count: samplesCount, target: fix.targetSamples });
       setLastCoords({ lat: exactLat, lng: exactLng, accuracy, samplesCount, usedSamplesCount });
 
       if (isDemo) {
@@ -296,7 +268,7 @@ export function PublicPetCard({
         setConnectedSightingId(sightingId);
         setGeoState('registered');
         onNotify(
-          `¡Gracias! Registramos a ${targetPet.name} promediando ${samplesCount} lecturas GPS (±${accuracy}m).`,
+          `¡Gracias! Enviamos la ubicación exacta de ${targetPet.name} (±${accuracy}m) solo a su familia.`,
           'success'
         );
       } catch (err) {
@@ -311,16 +283,66 @@ export function PublicPetCard({
     [isDemo, source, onNotify]
   );
 
-  // Automatic high-accuracy geolocation capture on open
+  const runHighAccuracyCapture = useCallback(
+    async (targetPet: Pet) => {
+      if (!targetPet.alertsEnabled) {
+        setGeoState('paused');
+        return;
+      }
+      if (typeof navigator === 'undefined' || !navigator.geolocation) {
+        setGeoState('unavailable');
+        return;
+      }
+
+      geoAbortRef.current?.abort();
+      const controller = new AbortController();
+      geoAbortRef.current = controller;
+
+      setGeoState('requesting');
+      setLiveAccuracy(null);
+      setLiveProgress(null);
+
+      const res = await captureHighAccuracyPosition({
+        targetAccuracyMeters: 12,
+        minSamples: 3,
+        targetSamples: 5,
+        maxWaitMs: 14000,
+        signal: controller.signal,
+        onProgress: (partial) => {
+          setLiveAccuracy(Math.round(partial.accuracy));
+          setLiveProgress({
+            count: partial.samplesCount,
+            target: partial.targetSamples,
+          });
+        },
+      });
+
+      if (controller.signal.aborted) return;
+
+      if (!res.ok) {
+        setGeoState(res.reason === 'unavailable' ? 'unavailable' : 'denied');
+        return;
+      }
+
+      await persistSightingFix(targetPet, res.fix);
+    },
+    [persistSightingFix]
+  );
+
+  // Use pre-captured exact GPS from "Te Encontré" if available, otherwise capture automatically
   useEffect(() => {
     if (!pet) return;
     if (autoRequestedRef.current === pet.petCode) return;
     autoRequestedRef.current = pet.petCode;
-    void runHighAccuracyCapture(pet);
+    if (initialGpsFix) {
+      void persistSightingFix(pet, initialGpsFix);
+    } else {
+      void runHighAccuracyCapture(pet);
+    }
     return () => {
       geoAbortRef.current?.abort();
     };
-  }, [pet, runHighAccuracyCapture]);
+  }, [pet, initialGpsFix, persistSightingFix, runHighAccuracyCapture]);
 
   const handleSendNote = async (e: FormEvent) => {
     e.preventDefault();
@@ -683,18 +705,44 @@ export function PublicPetCard({
             </h3>
             {canShowContact && waPhone ? (
               <div className="space-y-2.5">
-                <a
-                  href={`https://wa.me/${waPhone}?text=${encodeURIComponent(
-                    `Hola! Encontré a ${pet.name} escaneando su collar HUELLITAS (${pet.petCode}).`
-                  )}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#173F35] text-[#FAF8F4] text-sm font-medium hover:bg-[#102E26] transition-colors"
-                >
-                  <MessageCircle className="w-4 h-4" />
-                  <span>Contactar por WhatsApp</span>
-                </a>
+                <div className="flex flex-wrap gap-2.5">
+                  <a
+                    href={`https://wa.me/${waPhone}?text=${encodeURIComponent(
+                      lastCoords
+                        ? `¡Hola! Encontré a ${pet.name} escaneando su collar HUELLITAS (${pet.petCode}). Esta es la ubicación exacta (±${lastCoords.accuracy} m): https://maps.google.com/?q=${lastCoords.lat.toFixed(6)},${lastCoords.lng.toFixed(6)}`
+                        : `Hola! Encontré a ${pet.name} escaneando su collar HUELLITAS (${pet.petCode}).`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#173F35] text-[#FAF8F4] text-sm font-medium hover:bg-[#102E26] transition-colors"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    <span>
+                      {lastCoords
+                        ? 'Enviar ubicación exacta por WhatsApp'
+                        : 'Contactar por WhatsApp'}
+                    </span>
+                  </a>
+                  <button
+                    type="button"
+                    disabled={geoState === 'requesting'}
+                    onClick={() => void runHighAccuracyCapture(pet)}
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-2xl border border-[#C9D6CE] bg-[#E3ECE6] text-[#173F35] text-xs font-medium hover:bg-[#D5E3DA] disabled:opacity-60 transition-colors cursor-pointer"
+                  >
+                    <MapPin className="w-3.5 h-3.5" />
+                    <span>
+                      {geoState === 'requesting'
+                        ? 'Ubicando celular...'
+                        : lastCoords
+                        ? 'Actualizar ubicación GPS'
+                        : 'Usar ubicación del celular'}
+                    </span>
+                  </button>
+                </div>
                 <p className="text-[11px] text-[#55665E]">
+                  {lastCoords
+                    ? `Tu mensaje incluirá el enlace exacto del mapa (±${lastCoords.accuracy} m · ${lastCoords.lat.toFixed(5)}, ${lastCoords.lng.toFixed(5)}). `
+                    : ''}
                   Por privacidad, los datos personales de la familia permanecen ocultos y protegidos.
                 </p>
               </div>
@@ -800,6 +848,23 @@ export function PublicPetCard({
                 placeholder="Ej.: Está tranquila junto a la plaza, tiene agua."
                 className="w-full p-3.5 rounded-xl border border-[#D4CBB9] bg-white text-sm text-[#1E2B26] resize-none focus:outline-none focus:ring-2 focus:ring-[#173F35]/20"
               />
+              <div className="flex items-center justify-between gap-2 text-[11px] text-[#55665E] px-1">
+                <span>
+                  {lastCoords
+                    ? `Se adjunta tu ubicación exacta (±${lastCoords.accuracy} m).`
+                    : 'Sin ubicación exacta del celular adjunta.'}
+                </span>
+                {!lastCoords && pet.alertsEnabled && (
+                  <button
+                    type="button"
+                    disabled={geoState === 'requesting'}
+                    onClick={() => void runHighAccuracyCapture(pet)}
+                    className="font-medium text-[#173F35] hover:text-[#5E8B76] underline underline-offset-2 whitespace-nowrap cursor-pointer disabled:opacity-50"
+                  >
+                    {geoState === 'requesting' ? 'Ubicando...' : 'Activar GPS'}
+                  </button>
+                )}
+              </div>
               <button
                 type="submit"
                 disabled={sendingNote || !pet.alertsEnabled}

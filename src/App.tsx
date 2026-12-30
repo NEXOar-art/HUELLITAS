@@ -19,6 +19,7 @@ import { PublicPetCard } from './components/PublicPetCard';
 import { ShareAppModal } from './components/ShareAppModal';
 import { ToastContainer, ToastItem } from './components/Toast';
 import { auth } from './lib/firebase';
+import { HighAccuracyFix } from './lib/geolocation';
 import { generateId, parseAppRouteFromUrl } from './lib/utils';
 import { AppView, SightingSource } from './types';
 
@@ -38,6 +39,7 @@ export default function App() {
   const [scanSource, setScanSource] = useState<SightingSource>('nfc');
   const [finderEntrySource, setFinderEntrySource] = useState<SightingSource>('web');
   const [finderAutoFocus, setFinderAutoFocus] = useState(false);
+  const [initialFinderFix, setInitialFinderFix] = useState<HighAccuracyFix | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -115,6 +117,7 @@ export default function App() {
       setActivePetCode(null);
       setShowNfcGate(false);
       setFinderAutoFocus(false);
+      setInitialFinderFix(null);
       if (
         window.location.pathname.includes('/mascota/') ||
         window.location.pathname.includes('/te-encontre') ||
@@ -128,12 +131,18 @@ export default function App() {
   }, []);
 
   const openPetCard = useCallback(
-    (code: string, source: SightingSource = 'qr', withGate = false) => {
+    (
+      code: string,
+      source: SightingSource = 'qr',
+      withGate = false,
+      gpsFix: HighAccuracyFix | null = null
+    ) => {
       const basePath = getAppBasePath();
       setActivePetCode(code);
       setScanSource(source);
       setShowNfcGate(withGate);
       setFinderAutoFocus(false);
+      setInitialFinderFix(gpsFix);
       setView('pet');
       const nextUrl = `${basePath}?mascota=${encodeURIComponent(code)}&origen=${encodeURIComponent(source)}`;
       window.history.pushState({}, '', nextUrl);
@@ -235,7 +244,9 @@ export default function App() {
                   <FinderView
                     entrySource={finderEntrySource}
                     autoFocusCode={finderAutoFocus}
-                    onOpenPetCode={(code, src) => openPetCard(code, src || 'web', false)}
+                    onOpenPetCode={(code, src, gpsFix) =>
+                      openPetCard(code, src || 'web', false, gpsFix ?? null)
+                    }
                     onNotify={notify}
                   />
                 </motion.div>
@@ -353,6 +364,7 @@ export default function App() {
                   <PublicPetCard
                     petCode={activePetCode}
                     source={scanSource}
+                    initialGpsFix={initialFinderFix}
                     onBack={() => navigateTo('finder')}
                     onNotify={notify}
                   />

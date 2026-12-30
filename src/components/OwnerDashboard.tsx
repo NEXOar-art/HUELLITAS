@@ -283,8 +283,22 @@ export function OwnerDashboard({
     return unsub;
   }, [authReady, uid]);
 
+  const requireVerifiedEmail = () => {
+    if (!emailVerified) {
+      onNotify(
+        'Confirmá primero tu correo electrónico desde el enlace que te enviamos para guardar cambios.',
+        'warning'
+      );
+      return false;
+    }
+    return true;
+  };
+
   const handleSavePet = async (payload: PetFormPayload, isEditing: boolean) => {
     if (!uid) return;
+    if (!requireVerifiedEmail()) {
+      throw new Error('Missing or insufficient permissions: email not verified');
+    }
     const petRef = doc(db, 'pets', payload.petCode);
     const privateRef = doc(db, 'petPrivate', payload.petCode);
 
@@ -468,9 +482,30 @@ export function OwnerDashboard({
   };
 
   const handleCreateQuickSample = async () => {
-    if (!uid) return;
-    const suggested = findNextAvailableCode(usedPetCodes);
-    const code = suggested ? suggested.code : generatePetCode('Milo');
+    if (!uid || !requireVerifiedEmail()) return;
+    const localUsed = new Set(usedPetCodes);
+    let code = '';
+    for (let attempt = 0; attempt < 25; attempt++) {
+      const suggested = findNextAvailableCode(localUsed);
+      const candidate = suggested ? suggested.code : generatePetCode('Milo');
+      localUsed.add(candidate);
+      try {
+        const [pSnap, cSnap] = await Promise.all([
+          getDoc(doc(db, 'pets', candidate)),
+          getDoc(doc(db, 'collarCodes', candidate)),
+        ]);
+        if (!pSnap.exists() && !cSnap.exists()) {
+          code = candidate;
+          break;
+        }
+      } catch {
+        code = candidate;
+        break;
+      }
+    }
+    if (!code) {
+      code = generatePetCode('Milo');
+    }
     const approx = jitterCoordinates(DEFAULT_MAP_CENTER.lat, DEFAULT_MAP_CENTER.lng);
     try {
       await handleSavePet(
@@ -509,6 +544,7 @@ export function OwnerDashboard({
   };
 
   const handleUpdateStatus = async (pet: Pet, newStatus: PetStatus) => {
+    if (!requireVerifiedEmail()) return;
     try {
       await updateDoc(doc(db, 'pets', pet.petCode), {
         status: newStatus,
@@ -530,6 +566,7 @@ export function OwnerDashboard({
   };
 
   const handleToggleAlerts = async (pet: Pet) => {
+    if (!requireVerifiedEmail()) return;
     try {
       const next = !pet.alertsEnabled;
       await updateDoc(doc(db, 'pets', pet.petCode), {
@@ -548,6 +585,7 @@ export function OwnerDashboard({
   };
 
   const handleIncrementNfcWrite = async (petCode: string) => {
+    if (!requireVerifiedEmail()) return;
     const target = pets.find((p) => p.petCode === petCode);
     if (!target) return;
     try {
@@ -561,7 +599,7 @@ export function OwnerDashboard({
   };
 
   const handleConfirmDeletePet = async () => {
-    if (!confirmDeletePet) return;
+    if (!confirmDeletePet || !requireVerifiedEmail()) return;
     const code = confirmDeletePet.petCode;
     const name = confirmDeletePet.name;
     try {
@@ -584,6 +622,11 @@ export function OwnerDashboard({
         // Record may not have a custom uploaded photo in petPhotos
       }
 
+      setPetPrivates((prev) => {
+        const next = { ...prev };
+        delete next[code];
+        return next;
+      });
       setConfirmDeletePet(null);
       onNotify(`Se eliminó el registro de ${name} y se liberó el código ${code}.`, 'info');
     } catch (err) {
@@ -592,6 +635,7 @@ export function OwnerDashboard({
   };
 
   const handleResolvePetEvents = async (pet: Pet) => {
+    if (!requireVerifiedEmail()) return;
     setResolvingPetCode(pet.petCode);
     try {
       // 1. Deactivate all active public sightings for this pet so they leave the public map
@@ -632,6 +676,7 @@ export function OwnerDashboard({
         await batch.commit();
       }
 
+      setSelectedSightingId(null);
       setCelebrating(true);
       window.setTimeout(() => setCelebrating(false), 1800);
       onNotify(
@@ -646,6 +691,7 @@ export function OwnerDashboard({
   };
 
   const handleResolveSingleSighting = async (s: PrivateSighting) => {
+    if (!requireVerifiedEmail()) return;
     try {
       const batch = writeBatch(db);
       batch.update(doc(db, 'privateSightings', s.id), {
@@ -687,15 +733,37 @@ export function OwnerDashboard({
 
   const handleSaveProfile = async (e: FormEvent) => {
     e.preventDefault();
-    if (!uid) return;
+    if (!uid || !requireVerifiedEmail()) return;
     setSavingProfile(true);
     try {
-      await updateDoc(doc(db, 'users', uid), {
-        displayName: clampString(displayName || 'Propietario', FIELD_LIMITS.displayName),
-        phone: clampString(ownerPhone, FIELD_LIMITS.phone),
-        notificationsEnabled,
-        updatedAt: serverTimestamp(),
-      });
+      const cleanName = clampString(displayName || 'Propietario', FIELD_LIMITS.displayName);
+      const cleanPhone = clampString(ownerPhone, FIELD_LIMITS.phone);
+      const profileRef = doc(db, 'users', uid);
+      if (profile) {
+        await updateDoc(profileRef, {
+          displayName: cleanName,
+          phone: cleanPhone,
+          notificationsEnabled,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(profileRef, {
+          uid,
+          displayName: cleanName,
+          email: clampString(user?.email || 'owner@huellitas.app', FIELD_LIMITS.email),
+          phone: cleanPhone,
+          notificationsEnabled,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        setProfile({
+          uid,
+          displayName: cleanName,
+          email: clampString(user?.email || 'owner@huellitas.app', FIELD_LIMITS.email),
+          phone: cleanPhone,
+          notificationsEnabled,
+        });
+      }
       onNotify('Perfil de propietario guardado en HUELLITAS.', 'success');
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `users/${uid}`);

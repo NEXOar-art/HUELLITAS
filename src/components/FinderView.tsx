@@ -117,6 +117,7 @@ export function FinderView({
     gpsAbortRef.current = controller;
 
     setGpsStatus('locating');
+    let latestFix: HighAccuracyFix | null = null;
     const res = await captureHighAccuracyPosition({
       targetAccuracyMeters: 10,
       minSamples: 3,
@@ -124,6 +125,7 @@ export function FinderView({
       maxWaitMs: 14000,
       signal: controller.signal,
       onProgress: (partial) => {
+        latestFix = partial;
         setPhoneFix(partial);
       },
     });
@@ -138,7 +140,7 @@ export function FinderView({
         'success'
       );
     } else {
-      setGpsStatus(phoneFix ? 'ready' : 'error');
+      setGpsStatus(latestFix ? 'ready' : 'error');
       onNotify(
         res.reason === 'denied'
           ? 'Permití el acceso al GPS en tu navegador para compartir la ubicación exacta.'

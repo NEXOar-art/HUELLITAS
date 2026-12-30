@@ -403,6 +403,57 @@ export function LandingView({
             </div>
           </motion.div>
         </div>
+
+        {/* FEATURED CAT & OWNER STORY */}
+        <motion.div
+          initial={{ opacity: 0, y: 22 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: 0.65, delay: 0.1, ease: EASE_OUT }}
+          whileHover={{ y: -4 }}
+          className="group mt-6 rounded-[2rem] overflow-hidden border border-[#E2DACB] bg-white grid grid-cols-1 lg:grid-cols-12 items-stretch"
+        >
+          <div className="lg:col-span-7 relative min-h-[260px] sm:min-h-[320px] lg:min-h-[380px] aspect-[3/2] lg:aspect-auto overflow-hidden bg-[#EFEAE0]">
+            <SafeImage
+              src="/src/assets/images/cat_owner_reunion_1798598278176.jpg"
+              alt="Dueña sonriendo mientras abraza a su gato con collar verde oscuro y medalla identificatoria HUELLITAS en un jardín soleado"
+              className="w-full h-full object-cover object-[center_28%] lg:absolute lg:inset-0 huellitas-img-kenburns group-hover:scale-105 transition-transform duration-700"
+              fallbackLabel="Gatos y perros protegidos con HUELLITAS"
+            />
+          </div>
+          <div className="lg:col-span-5 p-7 md:p-9 lg:p-10 flex flex-col justify-center">
+            <p className="text-xs font-medium text-[#5E8B76] mb-2">
+              Perros y gatos · Hogar protegido
+            </p>
+            <h3 className="font-display text-2xl md:text-3xl font-semibold text-[#173F35] leading-tight mb-3 text-balance">
+              También pensado para quienes se escapan en silencio
+            </h3>
+            <p className="text-sm md:text-[15px] text-[#55665E] leading-relaxed mb-6">
+              Los gatos curiosos pueden alejarse de un balcón o una puerta abierta en segundos.
+              Con su medalla liviana NFC y QR, cualquier vecino escanea el collar, accede a sus
+              cuidados sin ver tus datos privados y te envía el punto GPS exacto para que vuelva
+              a tus brazos.
+            </p>
+            <div className="flex flex-wrap items-center gap-4">
+              <button
+                type="button"
+                onClick={onEnterOwner}
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-[#173F35] text-[#FAF8F4] text-sm font-medium hover:bg-[#102E26] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span>Registrar a mi gato o perro</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={onEnterFinder}
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-[#173F35] hover:text-[#5E8B76] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span>Tengo un código</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </motion.div>
       </section>
 
       {/* QUIET FOOTER */}

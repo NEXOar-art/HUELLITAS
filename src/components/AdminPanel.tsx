@@ -9,6 +9,7 @@ import {
   Download,
   KeyRound,
   Lock,
+  RefreshCw,
   Search,
   ShieldCheck,
 } from 'lucide-react';
@@ -45,6 +46,7 @@ export function AdminPanel({ user, onOpenAuth, onNotify }: AdminPanelProps) {
   const [searchText, setSearchText] = useState('');
   const [page, setPage] = useState(0);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [refreshTick, setRefreshTick] = useState(0);
 
   const allOfficialCodes = useMemo(() => getOfficialCodes(), []);
 
@@ -87,7 +89,7 @@ export function AdminPanel({ user, onOpenAuth, onNotify }: AdminPanelProps) {
     return () => {
       cancelled = true;
     };
-  }, [unlocked, user]);
+  }, [unlocked, user, refreshTick]);
 
   const usedOfficialSet = useMemo(() => {
     const s = new Set<string>();
@@ -221,6 +223,15 @@ export function AdminPanel({ user, onOpenAuth, onNotify }: AdminPanelProps) {
           </h1>
         </div>
         <div className="flex flex-wrap gap-2.5">
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => setRefreshTick((t) => t + 1)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#E2DACB] bg-white text-[#173F35] text-xs font-medium hover:bg-[#EFEAE0] disabled:opacity-55 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>Actualizar</span>
+          </button>
           <button
             type="button"
             onClick={() => exportCodesToCsv(enrichedCodes)}
@@ -430,8 +441,12 @@ export function AdminPanel({ user, onOpenAuth, onNotify }: AdminPanelProps) {
         {/* Pagination */}
         <div className="px-5 py-3.5 bg-[#FAF8F4] border-t border-[#E2DACB] flex items-center justify-between gap-4 text-xs text-[#55665E]">
           <span className="tabular-nums">
-            Mostrando {safePage * PAGE_SIZE + 1}–
-            {Math.min((safePage + 1) * PAGE_SIZE, filtered.length)} de {filtered.length}
+            {filtered.length === 0
+              ? 'Mostrando 0 de 0'
+              : `Mostrando ${safePage * PAGE_SIZE + 1}–${Math.min(
+                  (safePage + 1) * PAGE_SIZE,
+                  filtered.length
+                )} de ${filtered.length}`}
           </span>
           <div className="flex items-center gap-2">
             <button

@@ -58,7 +58,7 @@ interface PublicPetCardProps {
   onNotify: (msg: string, tone?: 'success' | 'info' | 'warning') => void;
 }
 
-type GeoState = 'idle' | 'requesting' | 'registered' | 'paused' | 'denied' | 'unavailable';
+type GeoState = 'idle' | 'requesting' | 'registered' | 'paused' | 'denied' | 'error' | 'unavailable';
 
 export function PublicPetCard({
   petCode,
@@ -99,6 +99,17 @@ export function PublicPetCard({
 
   // Load pet and public approximate sightings
   useEffect(() => {
+    setGeoState('idle');
+    setLiveAccuracy(null);
+    setLiveProgress(null);
+    setLastCoords(null);
+    setConnectedSightingId(null);
+    setNoteSent(false);
+    setFinderName('');
+    setFinderPhone('');
+    setFinderMessage('');
+    autoRequestedRef.current = null;
+
     if (isDemo) {
       setPet(DEMO_PET);
       setSightings(DEMO_PUBLIC_SIGHTINGS);
@@ -272,7 +283,7 @@ export function PublicPetCard({
           'success'
         );
       } catch (err) {
-        setGeoState('denied');
+        setGeoState('error');
         try {
           handleFirestoreError(err, OperationType.CREATE, `privateSightings/${sightingId}`);
         } catch {
@@ -601,6 +612,24 @@ export function PublicPetCard({
                 className="text-[11px] font-medium text-[#D5E3DA] hover:text-white underline underline-offset-2 cursor-pointer"
               >
                 Reintentar GPS de alta precisión
+              </button>
+            </div>
+          )}
+          {geoState === 'error' && (
+            <div className="space-y-2 text-[#FAF8F4]/90">
+              <div className="flex items-start gap-2.5">
+                <MapPin className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  Obtuvimos tu ubicación, pero no pudimos guardarla en el mapa ahora. Podés
+                  enviarla directo por WhatsApp o reintentar.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void runHighAccuracyCapture(pet)}
+                className="text-[11px] font-medium text-[#D5E3DA] hover:text-white underline underline-offset-2 cursor-pointer"
+              >
+                Reintentar envío de ubicación
               </button>
             </div>
           )}

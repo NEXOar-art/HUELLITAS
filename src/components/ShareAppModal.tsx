@@ -98,7 +98,9 @@ export function ShareAppModal({ open, onClose, onNotify }: ShareAppModalProps) {
     const link = document.createElement('a');
     link.href = qrDataUrl;
     link.download = 'HUELLITAS-compartir-QR.png';
+    document.body.appendChild(link);
     link.click();
+    document.body.removeChild(link);
     onNotify('Código QR descargado en PNG.', 'success');
   };
 

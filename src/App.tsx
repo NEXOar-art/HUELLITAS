@@ -90,9 +90,16 @@ export default function App() {
       } else if (route.view === 'finder') {
         setActivePetCode(null);
         setShowNfcGate(false);
+        setInitialFinderFix(null);
         setFinderEntrySource(route.source);
         setFinderAutoFocus(true);
         setView('finder');
+      } else {
+        setActivePetCode(null);
+        setShowNfcGate(false);
+        setInitialFinderFix(null);
+        setFinderAutoFocus(false);
+        setView('landing');
       }
     };
     syncFromUrl();

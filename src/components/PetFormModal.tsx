@@ -115,9 +115,17 @@ export function PetFormModal({
 
   const usedPetCodesRef = useRef(usedPetCodes);
   usedPetCodesRef.current = usedPetCodes;
+  const lastResetKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      lastResetKeyRef.current = null;
+      return;
+    }
+    const resetKey = editingPet ? `edit:${editingPet.petCode}` : 'create';
+    if (lastResetKeyRef.current === resetKey) return;
+    lastResetKeyRef.current = resetKey;
+
     setError('');
     if (editingPet) {
       setPetCode(editingPet.petCode);
@@ -209,6 +217,8 @@ export function PetFormModal({
 
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    // Reset input value so the user can re-select the exact same file if needed
+    e.target.value = '';
     if (!file) return;
     const normalized = normalizePetCode(petCode);
     if (!isValidPetCodeFormat(normalized)) {
@@ -351,8 +361,15 @@ export function PetFormModal({
         isEditing
       );
       onClose();
-    } catch {
-      setError('No pudimos guardar la ficha en Firestore. Revisá tu conexión e intentá nuevamente.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('Missing or insufficient permissions') || msg.includes('PERMISSION_DENIED')) {
+        setError(
+          'No tenés permisos para guardar esta ficha. Si te registraste con correo y contraseña, confirmá primero tu correo electrónico.'
+        );
+      } else {
+        setError('No pudimos guardar la ficha en Firestore. Revisá tu conexión e intentá nuevamente.');
+      }
     } finally {
       setSaving(false);
     }

@@ -144,8 +144,17 @@ export function HuellitasMap({
       map.invalidateSize();
     }, 220);
 
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+      resizeObserver = new ResizeObserver(() => {
+        map.invalidateSize();
+      });
+      resizeObserver.observe(containerRef.current);
+    }
+
     return () => {
       window.clearTimeout(resizeTimer);
+      resizeObserver?.disconnect();
       map.remove();
       mapRef.current = null;
       layerGroupRef.current = null;
@@ -210,7 +219,7 @@ export function HuellitasMap({
         // Public mode: ONLY approximate zone circles — never exact GPS pins
         const circle = L.circle(latlng, {
           radius: 360,
-          color: m.pulsing ? '#173F35' : '#173F35',
+          color: '#173F35',
           weight: m.pulsing ? 2 : 1.5,
           opacity: m.pulsing ? 0.85 : 0.7,
           fillColor: '#5E8B76',

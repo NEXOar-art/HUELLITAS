@@ -172,13 +172,9 @@ export function AdminPanel({ user, onOpenAuth, onNotify }: AdminPanelProps) {
             <Lock className="w-6 h-6" />
           </div>
           <p className="text-xs font-medium text-[#14857C] mb-1">HUELLITAS · Área restringida</p>
-          <h1 className="font-display text-2xl font-semibold text-[#0E6E68] mb-2">
+          <h1 className="font-display text-2xl font-semibold text-[#0E6E68] mb-6">
             Panel de administración
           </h1>
-          <p className="text-sm text-[#63564E] leading-relaxed mb-6">
-            Ingresá la clave privada para ver los 5.000 códigos alfanuméricos preestablecidos,
-            cuáles ya fueron usados y cuál usar en el próximo collar.
-          </p>
 
           <form onSubmit={handleUnlock} className="space-y-3 text-left">
             <div className="relative">

@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Home, Search, Share2, ShieldCheck, SmartphoneNfc } from 'lucide-react';
+import { Home, Search, ShieldCheck, SmartphoneNfc } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { AppView } from '../types';
 
@@ -8,7 +8,6 @@ interface HeaderProps {
   user: User | null;
   onNavigate: (view: AppView) => void;
   onOpenAuth: () => void;
-  onOpenShare: () => void;
 }
 
 export function Header({
@@ -16,7 +15,6 @@ export function Header({
   user,
   onNavigate,
   onOpenAuth,
-  onOpenShare,
 }: HeaderProps) {
   const navItems: { id: AppView; label: string }[] = [
     { id: 'landing', label: 'Inicio' },
@@ -32,7 +30,7 @@ export function Header({
   return (
     <>
       <header className="no-print sticky top-0 z-40 h-16 w-full bg-[#FFFBF6]/92 backdrop-blur-md border-b border-[#E8D9C8]/90">
-        <div className="max-w-7xl mx-auto h-full px-5 md:px-8 flex items-center justify-between gap-8">
+        <div className="max-w-7xl mx-auto h-full px-5 md:px-8 flex items-center justify-between gap-4 md:gap-6">
           {/* Zone 1: Official App Logo + Single-line Brand wordmark */}
           <button
             type="button"
@@ -41,11 +39,11 @@ export function Header({
           >
             <img
               src="/pwa-192x192.png"
-              alt="Logo HUELLITAS"
+              alt="Logo HUELLITAS APP THREE"
               className="w-9 h-9 rounded-xl shadow-sm shrink-0 object-cover"
             />
-            <span className="font-display text-xl font-semibold tracking-tight">
-              HUELLITAS
+            <span className="font-display text-base sm:text-lg lg:text-xl font-semibold tracking-tight">
+              HUELLITAS APP THREE
             </span>
           </button>
 
@@ -80,18 +78,8 @@ export function Header({
             })}
           </nav>
 
-          {/* Zone 3: Share + 1 persuasive coral primary action */}
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onOpenShare}
-              aria-label="Compartir HUELLITAS con QR o enlace"
-              title="Compartir HUELLITAS"
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-[#E8D9C8] bg-white text-[#0E6E68] text-sm font-medium hover:bg-[#F8EFE4] active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Share2 className="w-4 h-4 shrink-0" />
-              <span className="hidden sm:inline">Compartir</span>
-            </button>
+          {/* Zone 3: Primary action button */}
+          <div className="flex items-center shrink-0">
 
             {user ? (
               <button

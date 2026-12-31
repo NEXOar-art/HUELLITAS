@@ -194,7 +194,6 @@ export default function App() {
             user={user}
             onNavigate={navigateTo}
             onOpenAuth={() => setAuthModalOpen(true)}
-            onOpenShare={() => setShareModalOpen(true)}
           />
 
           <main className="flex-1">

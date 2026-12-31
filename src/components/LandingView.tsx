@@ -94,17 +94,13 @@ export function LandingView({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
           {/* Left Copy Column */}
           <div className="lg:col-span-6 flex flex-col justify-center">
-            <p className="gsap-hero text-xs font-semibold tracking-wide text-[#D44A3A] mb-3">
-              Identificación NFC · Códigos QR · Geolocalización ±60 m
-            </p>
-
-            <h1 className="gsap-hero font-display text-[clamp(2.5rem,5vw,4rem)] font-semibold tracking-tight leading-[1.06] text-[#0E6E68] flex items-center gap-3.5 mb-3">
+            <h1 className="gsap-hero font-display text-[clamp(2.1rem,4.4vw,3.45rem)] font-semibold tracking-tight leading-[1.06] text-[#0E6E68] flex items-center gap-3.5 mb-3">
               <img
                 src="/pwa-192x192.png"
-                alt="Logo HUELLITAS"
+                alt="Logo HUELLITAS APP THREE"
                 className="w-12 h-12 md:w-14 md:h-14 rounded-2xl shadow-md object-cover shrink-0"
               />
-              <span>HUELLITAS</span>
+              <span>HUELLITAS APP THREE</span>
             </h1>
 
             <p className="gsap-hero font-display text-xl md:text-2xl text-[#26201D]/90 mb-5">
@@ -301,12 +297,12 @@ export function LandingView({
               Tecnología pensada para durar y emocionar
             </p>
             <h2 className="font-display text-3xl md:text-4xl font-semibold text-[#0E6E68] leading-tight mb-4">
-              Conocé la medalla inteligente en 3D
+              Conocé la medalla inteligente y su chip NFC en 3D
             </h2>
             <p className="text-sm md:text-[15px] text-[#63564E] leading-relaxed mb-6">
-              Girala con el dedo o el mouse y probá sus acabados oficiales. Cada collar combina
-              un diseño cálido e inconfundible con precisión técnica para que el reencuentro sea
-              cuestión de minutos.
+              Girala con el dedo o el mouse, tocá <strong>Despiezar</strong> para separar las capas
+              del collar y descubrir el chip NFC con su antena de cobre en el interior, y luego
+              volvé a ensamblarla. Probá también sus colores oficiales: Logo, Amarillo y Naranja.
             </p>
             <div className="space-y-4 mb-8">
               <div className="flex items-start gap-3.5">
@@ -550,10 +546,10 @@ export function LandingView({
             >
               <img
                 src="/pwa-192x192.png"
-                alt="Logo HUELLITAS"
+                alt="Logo HUELLITAS APP THREE"
                 className="w-7 h-7 rounded-lg shadow-xs object-cover"
               />
-              <span className="font-display text-lg font-semibold">HUELLITAS</span>
+              <span className="font-display text-lg font-semibold">HUELLITAS APP THREE</span>
             </button>
             <p className="text-xs text-[#63564E]">
               Cada huella merece volver a casa · Privacidad protegida por diseño.
@@ -588,7 +584,7 @@ export function LandingView({
             >
               Administrar
             </button>
-            <span>© {new Date().getFullYear()} HUELLITAS</span>
+            <span>© {new Date().getFullYear()} HUELLITAS APP THREE</span>
           </div>
         </div>
       </footer>

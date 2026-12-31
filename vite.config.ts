@@ -32,8 +32,8 @@ export default defineConfig(({ command }) => {
         ],
         manifest: {
           id: basePath,
-          name: 'HUELLITAS — Cada huella merece volver a casa',
-          short_name: 'HUELLITAS',
+          name: 'HUELLITAS APP THREE — Cada huella merece volver a casa',
+          short_name: 'HUELLITAS APP THREE',
           description:
             'Plataforma para identificación y recuperación de mascotas perdidas mediante NFC, códigos QR, geolocalización y mapas interactivos.',
           theme_color: '#0E6E68',
@@ -120,7 +120,16 @@ export default defineConfig(({ command }) => {
     // Pre-bundle pre-installed React hook libraries at boot so lazy discovery
     // with HMR disabled cannot split React across mismatched .vite/deps hashes.
     optimizeDeps: {
-      include: ['react', 'react-dom', 'react-dom/client', 'lucide-react', 'framer-motion'],
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'lucide-react',
+        'framer-motion',
+        'gsap',
+        'three',
+        '@react-three/fiber',
+      ],
     },
     resolve: {
       dedupe: ['react', 'react-dom'],

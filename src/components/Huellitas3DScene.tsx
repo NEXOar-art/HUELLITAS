@@ -1,21 +1,12 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import gsap from 'gsap';
-import {
-  ChevronDown,
-  ChevronUp,
-  Cpu,
-  Layers,
-  Minimize2,
-  Play,
-  RotateCcw,
-  Square,
-} from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Cpu, QrCode } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 export type EmblemFinish = 'logo' | 'amarillo' | 'naranja';
+type ShowcaseBadge = 'none' | 'nfc' | 'qr';
 
 interface Huellitas3DSceneProps {
   className?: string;
@@ -23,7 +14,6 @@ interface Huellitas3DSceneProps {
 
 interface FinishConfig {
   label: string;
-  swatchCss: string;
   gradientStops: [string, string, string, string];
   heartHex: number;
   ringHex: number;
@@ -32,10 +22,11 @@ interface FinishConfig {
   bgClass: string;
 }
 
+const FINISH_ORDER: EmblemFinish[] = ['logo', 'amarillo', 'naranja'];
+
 const FINISH_PRESETS: Record<EmblemFinish, FinishConfig> = {
   logo: {
     label: 'Logo',
-    swatchCss: 'linear-gradient(135deg, #F46B5C 0%, #F69447 38%, #F2C14E 70%, #1FA69B 100%)',
     gradientStops: ['#F46B5C', '#F69447', '#EFC24E', '#1FA69B'],
     heartHex: 0xf06452,
     ringHex: 0xf2c14e,
@@ -45,7 +36,6 @@ const FINISH_PRESETS: Record<EmblemFinish, FinishConfig> = {
   },
   amarillo: {
     label: 'Amarillo',
-    swatchCss: 'linear-gradient(135deg, #FDE047 0%, #FACC15 52%, #EAB308 100%)',
     gradientStops: ['#FEF08A', '#FACC15', '#F2B824', '#D9910C'],
     heartHex: 0xe6652e,
     ringHex: 0xca8a04,
@@ -55,7 +45,6 @@ const FINISH_PRESETS: Record<EmblemFinish, FinishConfig> = {
   },
   naranja: {
     label: 'Naranja',
-    swatchCss: 'linear-gradient(135deg, #FDBA74 0%, #FB923C 45%, #EA580C 100%)',
     gradientStops: ['#FDB16D', '#FA8735', '#F26522', '#C2410C'],
     heartHex: 0xd93829,
     ringHex: 0xf59e0b,
@@ -99,7 +88,6 @@ function createShellGradientTexture(stops: [string, string, string, string]): TH
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
 
-    // Subtle studio rim highlight top-left
     const glow = ctx.createRadialGradient(
       size * 0.25,
       size * 0.22,
@@ -126,11 +114,9 @@ function createNfcPcbTexture(): THREE.CanvasTexture {
   canvas.height = size;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    // Rich dark emerald PCB fiberglass base
     ctx.fillStyle = '#0D4B47';
     ctx.fillRect(0, 0, size, size);
 
-    // Subtle weave texture lines
     ctx.strokeStyle = 'rgba(31, 166, 155, 0.14)';
     ctx.lineWidth = 2;
     for (let i = 0; i < size; i += 16) {
@@ -144,7 +130,6 @@ function createNfcPcbTexture(): THREE.CanvasTexture {
       ctx.stroke();
     }
 
-    // Concentric gold/copper antenna spiral traces
     ctx.strokeStyle = '#E59D54';
     for (let r = 112; r <= 204; r += 18) {
       ctx.lineWidth = 5.5;
@@ -153,7 +138,6 @@ function createNfcPcbTexture(): THREE.CanvasTexture {
       ctx.stroke();
     }
 
-    // Radial bus lines heading toward the central IC die
     ctx.strokeStyle = '#F2C14E';
     ctx.lineWidth = 4;
     const angles = [0.4, 1.15, 1.98, 2.75, 3.55, 4.3, 5.1, 5.88];
@@ -168,7 +152,6 @@ function createNfcPcbTexture(): THREE.CanvasTexture {
       ctx.fill();
     });
 
-    // Small crisp silkscreen text
     ctx.fillStyle = '#FFFBF6';
     ctx.font = 'bold 28px monospace';
     ctx.textAlign = 'center';
@@ -196,13 +179,11 @@ function createNfcChipTopTexture(): THREE.CanvasTexture {
     ctx.lineWidth = 6;
     ctx.strokeRect(18, 18, size - 36, size - 36);
 
-    // Pin dot
     ctx.fillStyle = '#F2C14E';
     ctx.beginPath();
     ctx.arc(46, 46, 8, 0, Math.PI * 2);
     ctx.fill();
 
-    // Label
     ctx.fillStyle = '#FFFBF6';
     ctx.font = 'bold 54px sans-serif';
     ctx.textAlign = 'center';
@@ -233,7 +214,6 @@ function createBackQrPlateTexture(): THREE.CanvasTexture {
     ctx.lineWidth = 10;
     ctx.strokeRect(36, 36, size - 72, size - 72);
 
-    // Stylized deterministic QR finder pattern + matrix
     const startX = 136;
     const startY = 108;
     const cell = 16;
@@ -253,7 +233,7 @@ function createBackQrPlateTexture(): THREE.CanvasTexture {
       for (let c = 0; c < 15; c++) {
         const inCorner =
           (r < 6 && c < 6) || (r < 6 && c > 8) || (r > 8 && c < 6);
-        if (!inCorner && ((r * 7 + c * 13 + r * c) % 3 === 0)) {
+        if (!inCorner && (r * 7 + c * 13 + r * c) % 3 === 0) {
           ctx.fillRect(startX + c * cell, startY + r * cell, cell - 1, cell - 1);
         }
       }
@@ -319,7 +299,12 @@ function createRoundedSquareShape(size: number, radius: number): THREE.Shape {
   return s;
 }
 
-function createHollowSquircleShape(outer: number, inner: number, radiusOut: number, radiusIn: number): THREE.Shape {
+function createHollowSquircleShape(
+  outer: number,
+  inner: number,
+  radiusOut: number,
+  radiusIn: number
+): THREE.Shape {
   const s = createRoundedSquareShape(outer, radiusOut);
   const hole = new THREE.Path();
   const h = inner / 2;
@@ -340,10 +325,24 @@ function createHollowSquircleShape(outer: number, inner: number, radiusOut: numb
 function createHeartShape(scale = 1): THREE.Shape {
   const s = new THREE.Shape();
   s.moveTo(0, -0.56 * scale);
-  s.bezierCurveTo(-0.55 * scale, -0.18 * scale, -0.72 * scale, 0.38 * scale, -0.32 * scale, 0.52 * scale);
+  s.bezierCurveTo(
+    -0.55 * scale,
+    -0.18 * scale,
+    -0.72 * scale,
+    0.38 * scale,
+    -0.32 * scale,
+    0.52 * scale
+  );
   s.bezierCurveTo(-0.12 * scale, 0.58 * scale, 0, 0.38 * scale, 0, 0.3 * scale);
   s.bezierCurveTo(0, 0.38 * scale, 0.12 * scale, 0.58 * scale, 0.32 * scale, 0.52 * scale);
-  s.bezierCurveTo(0.72 * scale, 0.38 * scale, 0.55 * scale, -0.18 * scale, 0, -0.56 * scale);
+  s.bezierCurveTo(
+    0.72 * scale,
+    0.38 * scale,
+    0.55 * scale,
+    -0.18 * scale,
+    0,
+    -0.56 * scale
+  );
   return s;
 }
 
@@ -368,8 +367,22 @@ function applyPlanarSquircleUV(geo: THREE.BufferGeometry, span = 2.45): void {
   geo.setAttribute('uv', new THREE.BufferAttribute(uvArray, 2));
 }
 
-// Reusable scratch helpers outside render loop
+// Reusable scratch helpers outside render loop (zero GC)
 const _color = new THREE.Color();
+const _lookTarget = new THREE.Vector3(0, 0.18, 0);
+
+/* -------------------------------------------------------------------------- */
+/* Automated Showcase State (mutated by GSAP timeline, zero React churn)      */
+/* -------------------------------------------------------------------------- */
+
+interface ShowcaseRig {
+  explode: number;
+  rotY: number;
+  rotX: number;
+  camY: number;
+  camZ: number;
+  lookY: number;
+}
 
 /* -------------------------------------------------------------------------- */
 /* React Three Fiber Scene Helpers                                            */
@@ -390,99 +403,86 @@ function StudioEnvironment() {
   return null;
 }
 
-interface RigControlsProps {
-  isSoftwareGl: boolean;
-  resetNonce: number;
-  isExploded: boolean;
+interface SoftwareGlTickerProps {
+  timelineRef: React.MutableRefObject<gsap.core.Timeline | null>;
 }
 
-function RigOrbitControls({ isSoftwareGl, resetNonce, isExploded }: RigControlsProps) {
-  const { camera, gl, invalidate } = useThree();
-  const controlsRef = useRef<OrbitControls | null>(null);
-  const userMovedRef = useRef(false);
-  const targetCamRef = useRef(new THREE.Vector3(1.5, 0.5, 5.9));
-  const transitioningRef = useRef(false);
+/**
+ * Software WebGL safe loop: waits for GPU fence completion + 80 ms pause
+ * before stepping the GSAP timeline and scheduling the next frame.
+ */
+function SoftwareGlTicker({ timelineRef }: SoftwareGlTickerProps) {
+  const { gl, invalidate } = useThree();
 
   useEffect(() => {
-    const controls = new OrbitControls(camera, gl.domElement);
-    controls.enableDamping = !isSoftwareGl;
-    controls.dampingFactor = 0.08;
-    controls.enablePan = false;
-    controls.enableZoom = false; // keep landing page vertical scroll smooth
-    controls.minPolarAngle = 0.5;
-    controls.maxPolarAngle = Math.PI - 0.55;
-    controls.target.set(0, 0.05, 0);
-    controls.update();
-    controlsRef.current = controls;
+    let active = true;
+    let timerId = 0;
+    let lastStamp = performance.now();
 
-    const onStart = () => {
-      userMovedRef.current = true;
-      transitioningRef.current = false;
+    const afterDraw = (cb: () => void) => {
+      const ctx = gl.getContext() as WebGL2RenderingContext;
+      if (ctx && typeof ctx.fenceSync === 'function') {
+        const sync = ctx.fenceSync(ctx.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        ctx.flush();
+        const poll = () => {
+          if (!active) {
+            if (sync) ctx.deleteSync(sync);
+            return;
+          }
+          const status = sync ? ctx.getSyncParameter(sync, ctx.SYNC_STATUS) : ctx.SIGNALED;
+          if (status === ctx.UNSIGNALED) {
+            timerId = window.setTimeout(poll, 8);
+          } else {
+            if (sync) ctx.deleteSync(sync);
+            timerId = window.setTimeout(cb, 80);
+          }
+        };
+        timerId = window.setTimeout(poll, 8);
+      } else {
+        timerId = window.setTimeout(cb, 100);
+      }
     };
-    const onChange = () => invalidate();
 
-    controls.addEventListener('start', onStart);
-    controls.addEventListener('change', onChange);
+    const tick = () => {
+      if (!active) return;
+      const now = performance.now();
+      const dt = Math.min(0.18, (now - lastStamp) / 1000);
+      lastStamp = now;
 
-    return () => {
-      controls.removeEventListener('start', onStart);
-      controls.removeEventListener('change', onChange);
-      controls.dispose();
-      controlsRef.current = null;
-    };
-  }, [camera, gl, isSoftwareGl, invalidate]);
-
-  // Smoothly frame the 3/4 view when toggling exploded state so every layer & NFC chip shines
-  useEffect(() => {
-    if (isExploded) {
-      targetCamRef.current.set(3.25, 0.9, 6.2);
-    } else {
-      targetCamRef.current.set(1.15, 0.35, 5.8);
-    }
-    transitioningRef.current = true;
-    invalidate();
-  }, [isExploded, invalidate]);
-
-  // Explicit reset angle button
-  useEffect(() => {
-    if (resetNonce === 0) return;
-    targetCamRef.current.set(isExploded ? 3.25 : 1.15, isExploded ? 0.9 : 0.35, isExploded ? 6.2 : 5.8);
-    transitioningRef.current = true;
-    userMovedRef.current = false;
-    invalidate();
-  }, [resetNonce, isExploded, invalidate]);
-
-  useFrame((_, delta) => {
-    const controls = controlsRef.current;
-    if (!controls) return;
-    const dt = Math.min(0.05, delta);
-    if (transitioningRef.current) {
-      camera.position.x = THREE.MathUtils.damp(camera.position.x, targetCamRef.current.x, 4.5, dt);
-      camera.position.y = THREE.MathUtils.damp(camera.position.y, targetCamRef.current.y, 4.5, dt);
-      camera.position.z = THREE.MathUtils.damp(camera.position.z, targetCamRef.current.z, 4.5, dt);
-      if (camera.position.distanceTo(targetCamRef.current) < 0.03) {
-        transitioningRef.current = false;
+      const tl = timelineRef.current;
+      if (tl) {
+        const dur = tl.duration();
+        if (dur > 0) {
+          tl.time((tl.time() + dt) % dur, false);
+        }
       }
       invalidate();
-    }
-    controls.update();
-  });
+      afterDraw(tick);
+    };
+
+    timerId = window.setTimeout(tick, 120);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timerId);
+    };
+  }, [gl, invalidate, timelineRef]);
 
   return null;
 }
 
 /* -------------------------------------------------------------------------- */
-/* Composite Smart Collar + Explodable NFC Chip Assembly                      */
+/* Composite Smart Collar + Automatic Exploding / Rotating NFC Chip Assembly  */
 /* -------------------------------------------------------------------------- */
 
 interface CollarAssemblyProps {
   finish: EmblemFinish;
-  explodeRef: React.MutableRefObject<number>;
+  rigRef: React.MutableRefObject<ShowcaseRig>;
   isSoftwareGl: boolean;
 }
 
-function CollarAssembly({ finish, explodeRef, isSoftwareGl }: CollarAssemblyProps) {
-  const { gl, invalidate } = useThree();
+function CollarAssembly({ finish, rigRef, isSoftwareGl }: CollarAssemblyProps) {
+  const { gl, camera } = useThree();
   const rootRef = useRef<THREE.Group | null>(null);
   const strapRef = useRef<THREE.Group | null>(null);
   const bailRef = useRef<THREE.Group | null>(null);
@@ -505,7 +505,6 @@ function CollarAssembly({ finish, explodeRef, isSoftwareGl }: CollarAssemblyProp
   const preset = FINISH_PRESETS[finish];
   const maxAniso = useMemo(() => gl.capabilities.getMaxAnisotropy(), [gl]);
 
-  // Build geometries once with proper disposal
   const geometries = useMemo(() => {
     const baseShape = createRoundedSquareShape(2.1, 0.56);
     const frontGeo = new THREE.ExtrudeGeometry(baseShape, {
@@ -572,7 +571,6 @@ function CollarAssembly({ finish, explodeRef, isSoftwareGl }: CollarAssemblyProp
     });
     heartGeo.center();
 
-    // Closed realistic pet collar loop sized so its front edge threads through the bail ring
     const strapGeo = new THREE.TorusGeometry(0.96, 0.115, 18, 64);
     const toeGeo = new THREE.SphereGeometry(0.22, 20, 16);
     const pcbGeo = new THREE.CylinderGeometry(0.76, 0.76, 0.045, 48);
@@ -588,7 +586,7 @@ function CollarAssembly({ finish, explodeRef, isSoftwareGl }: CollarAssemblyProp
     screwGeo.rotateX(Math.PI / 2);
 
     const bailGeo = new THREE.TorusGeometry(0.19, 0.046, 14, 32);
-    const shadowGeo = new THREE.PlaneGeometry(4.2, 1.6);
+    const shadowGeo = new THREE.PlaneGeometry(4.6, 1.8);
 
     return {
       frontGeo,
@@ -616,7 +614,6 @@ function CollarAssembly({ finish, explodeRef, isSoftwareGl }: CollarAssemblyProp
     };
   }, [geometries]);
 
-  // Build static technical textures once
   const staticTextures = useMemo(() => {
     const pcbTex = createNfcPcbTexture();
     const chipTex = createNfcChipTopTexture();
@@ -634,7 +631,6 @@ function CollarAssembly({ finish, explodeRef, isSoftwareGl }: CollarAssemblyProp
     };
   }, [staticTextures]);
 
-  // Build finish-specific shell gradient texture
   const shellTex = useMemo(() => {
     const tex = createShellGradientTexture(preset.gradientStops);
     tex.anisotropy = maxAniso;
@@ -649,13 +645,22 @@ function CollarAssembly({ finish, explodeRef, isSoftwareGl }: CollarAssemblyProp
 
   useFrame((state, delta) => {
     const dt = Math.min(0.05, delta);
-    const t = explodeRef.current; // 0 = assembled, 1 = fully exploded revealing NFC chip
+    const rig = rigRef.current;
+    const t = rig.explode; // 0 = assembled, 1 = fully exploded revealing NFC chip
     const elapsed = state.clock.elapsedTime;
 
-    // Gentle living float for the whole collar medallion (static on demand when software GL & idle)
-    if (rootRef.current && !isSoftwareGl) {
-      rootRef.current.position.y = -0.08 + Math.sin(elapsed * 1.25) * 0.055;
-      rootRef.current.rotation.y = Math.sin(elapsed * 0.45) * 0.07;
+    // Automatic camera framing smoothly zooms out as parts expand so nothing clips
+    camera.position.x = 0;
+    camera.position.y = rig.camY;
+    camera.position.z = rig.camZ;
+    _lookTarget.set(0, rig.lookY, 0);
+    camera.lookAt(_lookTarget);
+
+    // Automatic 360° turntable rotation + gentle living float
+    if (rootRef.current) {
+      rootRef.current.position.y = -0.05 + (isSoftwareGl ? 0 : Math.sin(elapsed * 1.15) * 0.045);
+      rootRef.current.rotation.y = rig.rotY;
+      rootRef.current.rotation.x = rig.rotX;
     }
 
     // Staggered CAD-like exploded positions along Z & Y
@@ -670,24 +675,24 @@ function CollarAssembly({ finish, explodeRef, isSoftwareGl }: CollarAssemblyProp
     const pStrap = easeRange(0.0, 0.75);
 
     if (pawGroupRef.current) {
-      pawGroupRef.current.position.z = 0.24 + pPaw * 1.78;
+      pawGroupRef.current.position.z = 0.24 + pPaw * 1.72;
     }
     if (frontShellRef.current) {
-      frontShellRef.current.position.z = 0.14 + pFront * 1.32;
+      frontShellRef.current.position.z = 0.14 + pFront * 1.26;
     }
     if (gasketRef.current) {
-      gasketRef.current.position.z = 0.07 + pGasket * 0.86;
+      gasketRef.current.position.z = 0.07 + pGasket * 0.82;
     }
     if (bezelRef.current) {
-      bezelRef.current.position.z = 0.0 - t * 0.18;
+      bezelRef.current.position.z = -t * 0.16;
     }
     if (nfcGroupRef.current) {
-      // NFC chip smoothly glides slightly forward and rises subtly to center stage!
-      nfcGroupRef.current.position.z = 0.0 + pNfc * 0.34;
+      nfcGroupRef.current.position.z = pNfc * 0.34;
       nfcGroupRef.current.position.y = pNfc * 0.08;
-      const chipScale = 1 + pNfc * 0.14;
-      nfcGroupRef.current.scale.setScalar(chipScale);
-      nfcGroupRef.current.rotation.z = isSoftwareGl ? pNfc * 0.15 : pNfc * 0.2 + Math.sin(elapsed * 0.9) * 0.04 * pNfc;
+      nfcGroupRef.current.scale.setScalar(1 + pNfc * 0.14);
+      nfcGroupRef.current.rotation.z = isSoftwareGl
+        ? pNfc * 0.15
+        : pNfc * 0.18 + Math.sin(elapsed * 0.95) * 0.05 * pNfc;
     }
     if (shieldRef.current) {
       shieldRef.current.position.z = -0.05 - pBack * 0.56;
@@ -696,24 +701,24 @@ function CollarAssembly({ finish, explodeRef, isSoftwareGl }: CollarAssemblyProp
       cushionRef.current.position.z = -0.07 - pBack * 0.88;
     }
     if (backShellRef.current) {
-      backShellRef.current.position.z = -0.15 - pBack * 1.32;
+      backShellRef.current.position.z = -0.15 - pBack * 1.3;
     }
     if (screwsRef.current) {
-      screwsRef.current.position.z = -0.16 - pBack * 1.85;
+      screwsRef.current.position.z = -0.16 - pBack * 1.82;
     }
     if (bailRef.current) {
-      bailRef.current.position.y = 1.24 + pStrap * 0.34;
+      bailRef.current.position.y = 1.24 + pStrap * 0.32;
     }
     if (strapRef.current) {
-      strapRef.current.position.y = 1.56 + pStrap * 0.68;
+      strapRef.current.position.y = 1.56 + pStrap * 0.62;
     }
     if (guideRailRef.current) {
-      guideRailRef.current.scale.y = Math.max(0.001, t * 4.2);
+      guideRailRef.current.scale.y = Math.max(0.001, t * 4.15);
       guideRailRef.current.visible = t > 0.04;
     }
 
-    // Smoothly damp material colors when switching Logo / Amarillo / Naranja (instant on software GL)
-    const colorLerp = isSoftwareGl ? 1 : 1 - Math.exp(-8 * dt);
+    // Smooth material color transitions across Logo / Amarillo / Naranja
+    const colorLerp = isSoftwareGl ? 1 : 1 - Math.exp(-3.5 * dt);
     if (ringMatRef.current) {
       _color.setHex(preset.ringHex);
       ringMatRef.current.color.lerp(_color, colorLerp);
@@ -730,11 +735,7 @@ function CollarAssembly({ finish, explodeRef, isSoftwareGl }: CollarAssemblyProp
       _color.setHex(preset.accentHex);
       nfcGlowMatRef.current.color.lerp(_color, colorLerp);
       nfcGlowMatRef.current.emissive.lerp(_color, colorLerp);
-      nfcGlowMatRef.current.emissiveIntensity = 0.25 + pNfc * 0.95;
-    }
-
-    if (isSoftwareGl && t > 0.01 && t < 0.99) {
-      invalidate();
+      nfcGlowMatRef.current.emissiveIntensity = 0.25 + pNfc * 1.0;
     }
   });
 
@@ -754,14 +755,14 @@ function CollarAssembly({ finish, explodeRef, isSoftwareGl }: CollarAssemblyProp
 
   return (
     <group>
-      <group ref={rootRef} position={[0, -0.08, 0]}>
+      <group ref={rootRef} position={[0, -0.05, 0]}>
         {/* Subtle technical axis alignment rail visible only during exploded view */}
         <mesh ref={guideRailRef} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
           <cylinderGeometry args={[0.011, 0.011, 1, 8]} />
-          <meshBasicMaterial color="#1FA69B" transparent opacity={0.42} />
+          <meshBasicMaterial color="#1FA69B" transparent opacity={0.45} />
         </mesh>
 
-        {/* 1. Collar Strap Loop (front edge threads right through the bail clasp) */}
+        {/* 1. Collar Strap Loop */}
         <group ref={strapRef} position={[0, 1.56, -0.92]}>
           <mesh geometry={geometries.strapGeo} rotation={[-Math.PI * 0.42, 0, 0]} castShadow>
             <meshStandardMaterial
@@ -771,7 +772,6 @@ function CollarAssembly({ finish, explodeRef, isSoftwareGl }: CollarAssemblyProp
               metalness={0.04}
             />
           </mesh>
-          {/* Metallic strap clasp keeper resting where the collar meets the bail ring */}
           <mesh position={[0, -0.24, 0.92]} castShadow>
             <boxGeometry args={[0.3, 0.28, 0.3]} />
             <meshPhysicalMaterial
@@ -843,7 +843,13 @@ function CollarAssembly({ finish, explodeRef, isSoftwareGl }: CollarAssemblyProp
         </group>
 
         {/* 4. Front Beveled Squircle Shell */}
-        <mesh ref={frontShellRef} geometry={geometries.frontGeo} position={[0, 0, 0.14]} castShadow receiveShadow>
+        <mesh
+          ref={frontShellRef}
+          geometry={geometries.frontGeo}
+          position={[0, 0, 0.14]}
+          castShadow
+          receiveShadow
+        >
           <meshPhysicalMaterial
             map={shellTex}
             roughness={0.3}
@@ -868,9 +874,8 @@ function CollarAssembly({ finish, explodeRef, isSoftwareGl }: CollarAssemblyProp
           />
         </mesh>
 
-        {/* 7. INTERNAL NFC CHIP & COPPER ANTENNA MODULE (Star of Exploded View!) */}
+        {/* 7. INTERNAL NFC CHIP & COPPER ANTENNA MODULE */}
         <group ref={nfcGroupRef} position={[0, 0, 0]}>
-          {/* Fiberglass PCB Disc */}
           <mesh geometry={geometries.pcbGeo} castShadow receiveShadow>
             <meshStandardMaterial
               map={staticTextures.pcbTex}
@@ -879,7 +884,6 @@ function CollarAssembly({ finish, explodeRef, isSoftwareGl }: CollarAssemblyProp
             />
           </mesh>
 
-          {/* 3D Brushed Copper Inductive Antenna Coils */}
           {[0.46, 0.56, 0.66].map((radius) => (
             <mesh key={radius} position={[0, 0, 0.028]}>
               <torusGeometry args={[radius, 0.017, 12, 64]} />
@@ -892,7 +896,6 @@ function CollarAssembly({ finish, explodeRef, isSoftwareGl }: CollarAssemblyProp
             </mesh>
           ))}
 
-          {/* Glowing NFC Status Halo Ring */}
           <mesh position={[0, 0, 0.032]}>
             <torusGeometry args={[0.74, 0.018, 12, 64]} />
             <meshStandardMaterial
@@ -905,7 +908,6 @@ function CollarAssembly({ finish, explodeRef, isSoftwareGl }: CollarAssemblyProp
             />
           </mesh>
 
-          {/* Central Obsidian Silicon NFC IC Die */}
           <mesh geometry={geometries.icGeo} position={[0, 0, 0.042]} castShadow>
             <meshPhysicalMaterial
               map={staticTextures.chipTex}
@@ -915,7 +917,6 @@ function CollarAssembly({ finish, explodeRef, isSoftwareGl }: CollarAssemblyProp
             />
           </mesh>
 
-          {/* Micro Gold Bonding Pins around IC perimeter */}
           {[-0.16, -0.05, 0.05, 0.16].map((offset) => (
             <group key={offset}>
               <mesh position={[offset, 0.25, 0.03]}>
@@ -984,13 +985,13 @@ function CollarAssembly({ finish, explodeRef, isSoftwareGl }: CollarAssemblyProp
       <mesh
         geometry={geometries.shadowGeo}
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, -1.58, 0]}
+        position={[0, -1.62, 0]}
       >
         <meshBasicMaterial
           map={staticTextures.shadowTex}
           transparent
           depthWrite={false}
-          opacity={0.45}
+          opacity={0.42}
         />
       </mesh>
     </group>
@@ -998,113 +999,141 @@ function CollarAssembly({ finish, explodeRef, isSoftwareGl }: CollarAssemblyProp
 }
 
 /* -------------------------------------------------------------------------- */
-/* Main Exported Component                                                    */
+/* Main Exported Component — Autonomous 360° Explode / Reassemble Showcase    */
 /* -------------------------------------------------------------------------- */
 
 export function Huellitas3DScene({ className = '' }: Huellitas3DSceneProps) {
-  const [finish, setFinish] = useState<EmblemFinish>('logo');
-  const [dockOpen, setDockOpen] = useState(true);
-  const [isExploded, setIsExploded] = useState(false);
-  const [explodePct, setExplodePct] = useState(0);
-  const [autoPlaying, setAutoPlaying] = useState(false);
-  const [resetNonce, setResetNonce] = useState(0);
+  const [finishIndex, setFinishIndex] = useState(0);
+  const [badge, setBadge] = useState<ShowcaseBadge>('none');
   const [fallbackActive, setFallbackActive] = useState(false);
 
   const isSoftwareGl = useMemo(() => detectSoftwareWebGL(), []);
-  const explodeRef = useRef<number>(0);
-  const tweenRef = useRef<gsap.core.Tween | null>(null);
-  const autoTimelineRef = useRef<gsap.core.Timeline | null>(null);
-  const invalidateRef = useRef<(() => void) | null>(null);
+  const rigRef = useRef<ShowcaseRig>({
+    explode: 0,
+    rotY: -0.22,
+    rotX: 0.08,
+    camY: 0.48,
+    camZ: 6.15,
+    lookY: 0.22,
+  });
+  const timelineRef = useRef<gsap.core.Timeline | null>(null);
+  const badgeRef = useRef<ShowcaseBadge>('none');
 
-  const stopAutoSequence = useCallback(() => {
-    if (autoTimelineRef.current) {
-      autoTimelineRef.current.kill();
-      autoTimelineRef.current = null;
-    }
-    setAutoPlaying(false);
-  }, []);
-
-  const animateExplodeTo = useCallback(
-    (target: number, duration = 1.25) => {
-      if (tweenRef.current) {
-        tweenRef.current.kill();
+  // Continuous autonomous choreography:
+  // 1) Front hero assembled pose
+  // 2) Smooth turn to rear showing the QR plate & stainless fasteners
+  // 3) Rotate to 3/4 profile and explode all 11 layers revealing the NFC chip & copper coil
+  // 4) Full 360° orbit while exploded so every layer & angle is visible
+  // 5) Reassemble seamlessly back into the hero front pose and cycle finish color
+  useEffect(() => {
+    const rig = rigRef.current;
+    const setBadgeSafe = (next: ShowcaseBadge) => {
+      if (badgeRef.current !== next) {
+        badgeRef.current = next;
+        setBadge(next);
       }
-      setIsExploded(target > 0.5);
-      tweenRef.current = gsap.to(explodeRef, {
-        current: target,
-        duration,
-        ease: target > 0.5 ? 'power3.out' : 'power3.inOut',
-        onUpdate: () => {
-          setExplodePct(Math.round(explodeRef.current * 100));
-          invalidateRef.current?.();
-        },
-      });
-    },
-    []
-  );
+    };
 
-  const handleToggleExplode = useCallback(() => {
-    stopAutoSequence();
-    animateExplodeTo(explodeRef.current > 0.5 ? 0 : 1, 1.3);
-  }, [animateExplodeTo, stopAutoSequence]);
-
-  const handleAutoCycle = useCallback(() => {
-    if (autoPlaying) {
-      stopAutoSequence();
-      return;
-    }
-    if (tweenRef.current) {
-      tweenRef.current.kill();
-    }
-    setAutoPlaying(true);
     const tl = gsap.timeline({
       repeat: -1,
-      repeatDelay: 0.45,
-      onComplete: () => setAutoPlaying(false),
+      paused: isSoftwareGl,
+      onRepeat: () => {
+        setFinishIndex((prev) => (prev + 1) % FINISH_ORDER.length);
+      },
+      onUpdate: () => {
+        const normAngle = ((rig.rotY % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        const showingBack = normAngle > Math.PI * 0.68 && normAngle < Math.PI * 1.32;
+        if (rig.explode >= 0.38) {
+          setBadgeSafe('nfc');
+        } else if (showingBack) {
+          setBadgeSafe('qr');
+        } else {
+          setBadgeSafe('none');
+        }
+      },
     });
 
-    tl.call(() => setIsExploded(true))
-      .to(explodeRef, {
-        current: 1,
-        duration: 1.5,
-        ease: 'power3.out',
-        onUpdate: () => {
-          setExplodePct(Math.round(explodeRef.current * 100));
-          invalidateRef.current?.();
-        },
+    // Phase 1: Brief poised hero front presentation
+    tl.to(rig, {
+      rotY: 0.28,
+      rotX: 0.07,
+      duration: 1.5,
+      ease: 'sine.inOut',
+    })
+      // Phase 2: Rotate smoothly to back to show the QR plate + corner screws
+      .to(rig, {
+        rotY: Math.PI,
+        rotX: -0.04,
+        camZ: 6.45,
+        duration: 2.0,
+        ease: 'power2.inOut',
       })
-      .to({}, { duration: 1.8 }) // Hold open so NFC chip & copper coil shine clearly
-      .call(() => setIsExploded(false))
-      .to(explodeRef, {
-        current: 0,
-        duration: 1.35,
+      .to(rig, {
+        rotY: Math.PI + 0.22,
+        duration: 0.9,
+        ease: 'sine.inOut',
+      })
+      // Phase 3: Turn to 3/4 side view and EXPLODE all 11 layers revealing the NFC chip
+      .to(rig, {
+        rotY: Math.PI * 1.36,
+        rotX: 0.14,
+        camY: 0.92,
+        camZ: 8.15,
+        lookY: 0.36,
+        duration: 1.7,
+        ease: 'power2.inOut',
+      })
+      .to(
+        rig,
+        {
+          explode: 1,
+          duration: 1.7,
+          ease: 'power3.out',
+        },
+        '<'
+      )
+      // Phase 4: Full slow 360° turntable sweep while exploded showing every single layer
+      .to(rig, {
+        rotY: Math.PI * 2.28,
+        rotX: 0.18,
+        duration: 3.1,
+        ease: 'sine.inOut',
+      })
+      .to(rig, {
+        rotY: Math.PI * 3.18,
+        rotX: 0.11,
+        duration: 2.8,
+        ease: 'sine.inOut',
+      })
+      // Phase 5: REASSEMBLE smoothly returning to exact front hero angle (zero-jump loop)
+      .to(rig, {
+        explode: 0,
+        duration: 1.55,
         ease: 'power3.inOut',
-        onUpdate: () => {
-          setExplodePct(Math.round(explodeRef.current * 100));
-          invalidateRef.current?.();
-        },
       })
-      .to({}, { duration: 1.0 });
+      .to(
+        rig,
+        {
+          rotY: Math.PI * 4 - 0.22,
+          rotX: 0.08,
+          camY: 0.48,
+          camZ: 6.15,
+          lookY: 0.22,
+          duration: 1.75,
+          ease: 'power2.inOut',
+        },
+        '<'
+      )
+      // Brief calm pause before seamlessly repeating in the next finish
+      .to({}, { duration: 0.85 });
 
-    autoTimelineRef.current = tl;
-  }, [autoPlaying, stopAutoSequence]);
+    timelineRef.current = tl;
 
-  const handleSliderChange = (value: number) => {
-    stopAutoSequence();
-    if (tweenRef.current) tweenRef.current.kill();
-    const norm = THREE.MathUtils.clamp(value / 100, 0, 1);
-    explodeRef.current = norm;
-    setExplodePct(value);
-    setIsExploded(norm > 0.5);
-    invalidateRef.current?.();
-  };
-
-  useEffect(() => {
     return () => {
-      tweenRef.current?.kill();
-      autoTimelineRef.current?.kill();
+      tl.kill();
+      timelineRef.current = null;
     };
-  }, []);
+  }, [isSoftwareGl]);
 
   if (fallbackActive) {
     return (
@@ -1120,22 +1149,23 @@ export function Huellitas3DScene({ className = '' }: Huellitas3DSceneProps) {
     );
   }
 
+  const finish = FINISH_ORDER[finishIndex];
   const preset = FINISH_PRESETS[finish];
 
   return (
     <div
-      className={`relative rounded-[2rem] border border-[#E8D9C8] overflow-hidden select-none transition-colors duration-500 ${preset.bgClass} ${className}`}
+      className={`relative rounded-[2rem] border border-[#E8D9C8] overflow-hidden select-none transition-colors duration-700 ${preset.bgClass} ${className}`}
     >
-      {/* Isolated React Three Fiber Canvas (zero backdrop-blur over WebGL) */}
+      {/* Pure unobstructed 3D Canvas — automatic spin, explode & reassemble with no controls */}
       <div
-        className="w-full h-[360px] sm:h-[400px] md:h-[430px] cursor-grab active:cursor-grabbing touch-none"
-        aria-label="Medalla inteligente 3D con despiece animado y chip NFC interior. Arrastrá para girar."
+        className="w-full h-[360px] sm:h-[400px] md:h-[430px] pointer-events-none"
+        aria-label="Medalla inteligente 3D con giro, despiece y reensamblado automáticos mostrando el chip NFC interior y el código QR trasero."
       >
         <Canvas
           frameloop={isSoftwareGl ? 'demand' : 'always'}
           dpr={isSoftwareGl ? 1 : [1, 2]}
           shadows={!isSoftwareGl}
-          camera={{ position: [1.15, 0.35, 5.8], fov: 36, near: 0.1, far: 40 }}
+          camera={{ position: [0, 0.48, 6.15], fov: 36, near: 0.1, far: 45 }}
           gl={{
             antialias: !isSoftwareGl,
             alpha: true,
@@ -1144,8 +1174,7 @@ export function Huellitas3DScene({ className = '' }: Huellitas3DSceneProps) {
             toneMappingExposure: 1.08,
             outputColorSpace: THREE.SRGBColorSpace,
           }}
-          onCreated={({ invalidate, gl }) => {
-            invalidateRef.current = invalidate;
+          onCreated={({ gl }) => {
             gl.domElement.addEventListener('webglcontextlost', (e) => {
               e.preventDefault();
               setFallbackActive(true);
@@ -1162,148 +1191,35 @@ export function Huellitas3DScene({ className = '' }: Huellitas3DSceneProps) {
             color={0xfff2e2}
             castShadow={!isSoftwareGl}
             shadow-mapSize={[1024, 1024]}
-            shadow-camera-left={-4}
-            shadow-camera-right={4}
-            shadow-camera-top={4}
-            shadow-camera-bottom={-4}
+            shadow-camera-left={-4.5}
+            shadow-camera-right={4.5}
+            shadow-camera-top={4.5}
+            shadow-camera-bottom={-4.5}
             shadow-bias={-0.0005}
             shadow-normalBias={0.02}
           />
           <directionalLight position={[-4.5, -1.6, -3.5]} intensity={1.35} color={0x1fa69b} />
           <directionalLight position={[-3.8, 3.0, 3.2]} intensity={0.9} color={0xf46b5c} />
 
-          <CollarAssembly
-            finish={finish}
-            explodeRef={explodeRef}
-            isSoftwareGl={isSoftwareGl}
-          />
-          <RigOrbitControls
-            isSoftwareGl={isSoftwareGl}
-            resetNonce={resetNonce}
-            isExploded={isExploded}
-          />
+          <CollarAssembly finish={finish} rigRef={rigRef} isSoftwareGl={isSoftwareGl} />
+          {isSoftwareGl && <SoftwareGlTicker timelineRef={timelineRef} />}
         </Canvas>
       </div>
 
-      {/* Minimal static top-left caption (no pulsating dots) */}
+      {/* Minimal static top caption (zero controls, zero pulsating dots) */}
       <div className="pointer-events-none absolute top-4 left-5 right-5 flex items-center justify-between gap-2">
-        <p className="text-[11px] font-medium text-[#63564E]">
-          Medalla inteligente 3D · Arrastrá para girar
-        </p>
-        {explodePct >= 35 && (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#0E6E68]/92 text-[#FFFBF6] text-[10px] font-semibold">
+        <p className="text-[11px] font-medium text-[#63564E]">Medalla inteligente 3D</p>
+        {badge === 'nfc' && (
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#0E6E68]/92 text-[#FFFBF6] text-[10px] font-semibold">
             <Cpu className="w-3 h-3" />
             <span>Chip NFC interior</span>
           </span>
         )}
-      </div>
-
-      {/* Unified Collapsible Bottom Control Dock (solid rgba surface, zero backdrop-blur) */}
-      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-1 max-w-[96%]">
-        <button
-          type="button"
-          onClick={() => setDockOpen((prev) => !prev)}
-          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-t-lg bg-[#FFFBF6]/95 border border-[#E8D9C8] text-[10px] font-medium text-[#63564E] hover:text-[#0E6E68] cursor-pointer"
-        >
-          {dockOpen ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />}
-          <span>{dockOpen ? 'Ocultar controles' : 'Mostrar controles'}</span>
-        </button>
-
-        {dockOpen && (
-          <div className="flex flex-col gap-1.5 p-2 rounded-2xl bg-[#FFFBF6]/96 border border-[#E8D9C8] shadow-sm w-full min-w-[290px] sm:min-w-[400px]">
-            {/* Row 1: Explode / Reassemble + Auto Cycle + Scrubber */}
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={handleToggleExplode}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  isExploded
-                    ? 'bg-[#0E6E68] text-[#FFFBF6]'
-                    : 'bg-[#D44A3A] text-[#FFFBF6] hover:bg-[#B33628]'
-                }`}
-              >
-                {isExploded ? (
-                  <>
-                    <Minimize2 className="w-3.5 h-3.5" />
-                    <span>Reensamblar</span>
-                  </>
-                ) : (
-                  <>
-                    <Layers className="w-3.5 h-3.5" />
-                    <span>Despiezar</span>
-                  </>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleAutoCycle}
-                title={autoPlaying ? 'Detener secuencia automática' : 'Ver despiece y reensamblado automático'}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  autoPlaying
-                    ? 'bg-[#FFF0EC] border-[#F4B8AE] text-[#D44A3A]'
-                    : 'bg-white border-[#E8D9C8] text-[#26201D] hover:bg-[#F8EFE4]'
-                }`}
-              >
-                {autoPlaying ? <Square className="w-3 h-3 fill-current" /> : <Play className="w-3 h-3 fill-current" />}
-                <span>Auto</span>
-              </button>
-
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={explodePct}
-                onChange={(e) => handleSliderChange(Number(e.target.value))}
-                aria-label="Nivel de despiece del collar"
-                className="flex-1 min-w-[68px] accent-[#0E6E68] cursor-pointer h-1.5"
-              />
-              <span className="font-mono text-[10px] text-[#63564E] tabular-nums w-8 text-right shrink-0">
-                {explodePct}%
-              </span>
-            </div>
-
-            {/* Row 2: Color Swatches (Logo, Amarillo, Naranja) + Reset */}
-            <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#E8D9C8]/75">
-              <div className="flex items-center gap-1">
-                {(['logo', 'amarillo', 'naranja'] as EmblemFinish[]).map((key) => {
-                  const active = finish === key;
-                  const cfg = FINISH_PRESETS[key];
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => {
-                        setFinish(key);
-                        invalidateRef.current?.();
-                      }}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        active
-                          ? 'bg-[#0E6E68] text-[#FFFBF6]'
-                          : 'text-[#63564E] hover:bg-[#F8EFE4] hover:text-[#26201D]'
-                      }`}
-                    >
-                      <span
-                        className="w-3 h-3 rounded-full border border-black/15 shrink-0"
-                        style={{ background: cfg.swatchCss }}
-                      />
-                      <span>{cfg.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setResetNonce((n) => n + 1)}
-                title="Restablecer vista 3D"
-                aria-label="Restablecer vista 3D"
-                className="p-1.5 rounded-xl text-[#63564E] hover:bg-[#F8EFE4] hover:text-[#0E6E68] transition-colors shrink-0 cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
+        {badge === 'qr' && (
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#26201D]/90 text-[#FFFBF6] text-[10px] font-semibold">
+            <QrCode className="w-3 h-3" />
+            <span>Código QR trasero</span>
+          </span>
         )}
       </div>
     </div>

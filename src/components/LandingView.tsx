@@ -303,9 +303,9 @@ export function LandingView({
               Conocé la medalla inteligente y su chip NFC en 3D
             </h2>
             <p className="text-sm md:text-[15px] text-[#63564E] leading-relaxed mb-6">
-              Girala con el dedo o el mouse, tocá <strong>Despiezar</strong> para separar las capas
-              del collar y descubrir el chip NFC con su antena de cobre en el interior, y luego
-              volvé a ensamblarla. Probá también sus colores oficiales: Logo, Amarillo y Naranja.
+              Observá en rotación continua cada componente del collar: su cara frontal, el código QR
+              trasero, el despiece automático que descubre el chip NFC con su antena de cobre en el
+              interior y el reensamblado suave en sus colores oficiales: Logo, Amarillo y Naranja.
             </p>
             <div className="space-y-4 mb-8">
               <div className="flex items-start gap-3.5">

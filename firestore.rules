@@ -35,6 +35,10 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidSecretId(id) {
+      return id is string && id.size() >= 20 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
     function isValidPetCode(code) {
       return code is string && code.size() >= 4 && code.size() <= 32 && code.matches('^[A-Z0-9\\-]+$');
     }
@@ -197,6 +201,77 @@ service cloud.firestore {
         && isStr(data.finderMessage, 0, 400)
         && data.isRead is bool
         && data.active is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPrivateChatThread(data) {
+      return data.keys().hasAll([
+          'threadId', 'petCode', 'petName', 'ownerId', 'finderName',
+          'lastMessagePreview', 'lastSenderRole', 'hasLocation', 'hasPhoto',
+          'unreadForOwner', 'unreadForFinder', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'threadId', 'petCode', 'petName', 'ownerId', 'finderName',
+          'lastMessagePreview', 'lastSenderRole', 'hasLocation', 'hasPhoto',
+          'unreadForOwner', 'unreadForFinder', 'createdAt', 'updatedAt'
+        ])
+        && isValidSecretId(data.threadId)
+        && isValidPetCode(data.petCode)
+        && isStr(data.petName, 1, 60)
+        && isValidId(data.ownerId)
+        && isStr(data.finderName, 0, 80)
+        && isStr(data.lastMessagePreview, 0, 180)
+        && data.lastSenderRole in ['finder', 'owner']
+        && data.hasLocation is bool
+        && data.hasPhoto is bool
+        && (data.unreadForOwner is int || data.unreadForOwner is float)
+        && data.unreadForOwner >= 0
+        && data.unreadForOwner <= 10000
+        && (data.unreadForFinder is int || data.unreadForFinder is float)
+        && data.unreadForFinder >= 0
+        && data.unreadForFinder <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateChatMessage(data) {
+      return data.keys().hasAll([
+          'threadId', 'petCode', 'ownerId', 'senderRole', 'senderName', 'text',
+          'hasPhoto', 'photoId', 'hasLocation', 'lat', 'lng', 'accuracyMeters',
+          'addressLabel', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'threadId', 'petCode', 'ownerId', 'senderRole', 'senderName', 'text',
+          'hasPhoto', 'photoId', 'hasLocation', 'lat', 'lng', 'accuracyMeters',
+          'addressLabel', 'createdAt'
+        ])
+        && isValidSecretId(data.threadId)
+        && isValidPetCode(data.petCode)
+        && isValidId(data.ownerId)
+        && data.senderRole in ['finder', 'owner']
+        && isStr(data.senderName, 0, 80)
+        && isStr(data.text, 0, 800)
+        && data.hasPhoto is bool
+        && (data.hasPhoto == false ? data.photoId == '' : isValidSecretId(data.photoId))
+        && data.hasLocation is bool
+        && isValidLat(data.lat)
+        && isValidLng(data.lng)
+        && (data.accuracyMeters is int || data.accuracyMeters is float)
+        && data.accuracyMeters >= 0
+        && data.accuracyMeters <= 100000
+        && isStr(data.addressLabel, 0, 200)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidChatPhoto(data) {
+      return data.keys().hasAll(['photoId', 'threadId', 'petCode', 'ownerId', 'dataUrl', 'createdAt'])
+        && data.keys().hasOnly(['photoId', 'threadId', 'petCode', 'ownerId', 'dataUrl', 'createdAt'])
+        && isValidSecretId(data.photoId)
+        && isValidSecretId(data.threadId)
+        && isValidPetCode(data.petCode)
+        && isValidId(data.ownerId)
+        && isStr(data.dataUrl, 10, 200000)
+        && data.dataUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')
         && data.createdAt is timestamp;
     }
 
@@ -404,6 +479,119 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'active']);
       allow delete: if isVerifiedUser()
         && isValidId(sightingId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // ---------------------------------------------------------
+    // PrivateChats (Finder <-> Owner real-time private chat)
+    // ---------------------------------------------------------
+    match /privateChats/{threadId} {
+      allow get: if isValidSecretId(threadId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidSecretId(threadId)
+        && isValidPrivateChatThread(incoming())
+        && incoming().threadId == threadId
+        && incoming().lastSenderRole == 'finder'
+        && incoming().unreadForFinder == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/pets/$(incoming().petCode))
+        && get(/databases/$(database)/documents/pets/$(incoming().petCode)).data.alertsEnabled == true
+        && get(/databases/$(database)/documents/pets/$(incoming().petCode)).data.ownerId == incoming().ownerId;
+      allow update: if isValidSecretId(threadId)
+        && isValidPrivateChatThread(incoming())
+        && incoming().threadId == existing().threadId
+        && incoming().petCode == existing().petCode
+        && incoming().petName == existing().petName
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && (
+          (
+            isVerifiedUser()
+            && existing().ownerId == request.auth.uid
+            && (
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['unreadForOwner'])
+                && incoming().unreadForOwner == 0
+              )
+              || (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'lastMessagePreview', 'lastSenderRole', 'hasPhoto', 'unreadForOwner',
+                  'unreadForFinder', 'updatedAt'
+                ])
+                && incoming().lastSenderRole == 'owner'
+                && incoming().unreadForOwner == 0
+                && incoming().updatedAt == request.time
+              )
+            )
+          )
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'finderName', 'lastMessagePreview', 'lastSenderRole', 'hasLocation',
+              'hasPhoto', 'unreadForOwner', 'unreadForFinder', 'updatedAt'
+            ])
+            && incoming().lastSenderRole == 'finder'
+            && incoming().unreadForFinder == 0
+            && incoming().updatedAt == request.time
+            && exists(/databases/$(database)/documents/pets/$(existing().petCode))
+            && get(/databases/$(database)/documents/pets/$(existing().petCode)).data.alertsEnabled == true
+          )
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['unreadForFinder'])
+            && incoming().unreadForFinder == 0
+          )
+        );
+      allow delete: if isVerifiedUser()
+        && isValidSecretId(threadId)
+        && existing().ownerId == request.auth.uid;
+
+      match /messages/{messageId} {
+        allow get: if isValidSecretId(threadId) && isValidId(messageId);
+        allow list: if isValidSecretId(threadId);
+        allow create: if isValidSecretId(threadId)
+          && isValidId(messageId)
+          && isValidPrivateChatMessage(incoming())
+          && incoming().threadId == threadId
+          && incoming().createdAt == request.time
+          && existsAfter(/databases/$(database)/documents/privateChats/$(threadId))
+          && incoming().petCode == getAfter(/databases/$(database)/documents/privateChats/$(threadId)).data.petCode
+          && incoming().ownerId == getAfter(/databases/$(database)/documents/privateChats/$(threadId)).data.ownerId
+          && (
+            (
+              incoming().senderRole == 'owner'
+              && isVerifiedUser()
+              && request.auth.uid == incoming().ownerId
+            )
+            || (
+              incoming().senderRole == 'finder'
+              && exists(/databases/$(database)/documents/pets/$(incoming().petCode))
+              && get(/databases/$(database)/documents/pets/$(incoming().petCode)).data.alertsEnabled == true
+            )
+          );
+        allow update: if false;
+        allow delete: if isVerifiedUser()
+          && isValidSecretId(threadId)
+          && isValidId(messageId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+
+    // ---------------------------------------------------------
+    // ChatPhotos (Compressed photos attached inside privateChats)
+    // ---------------------------------------------------------
+    match /chatPhotos/{photoId} {
+      allow get: if isValidSecretId(photoId);
+      allow list: if false;
+      allow create: if isValidSecretId(photoId)
+        && isValidChatPhoto(incoming())
+        && incoming().photoId == photoId
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/privateChats/$(incoming().threadId))
+        && incoming().petCode == getAfter(/databases/$(database)/documents/privateChats/$(incoming().threadId)).data.petCode
+        && incoming().ownerId == getAfter(/databases/$(database)/documents/privateChats/$(incoming().threadId)).data.ownerId;
+      allow update: if false;
+      allow delete: if isVerifiedUser()
+        && isValidSecretId(photoId)
         && existing().ownerId == request.auth.uid;
     }
   }

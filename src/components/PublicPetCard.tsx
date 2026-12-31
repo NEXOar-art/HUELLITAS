@@ -14,13 +14,12 @@ import { motion } from 'framer-motion';
 import {
   ArrowLeft,
   CheckCircle2,
-  HeartHandshake,
   MapPin,
   MessageCircle,
   ShieldCheck,
   SmartphoneNfc,
 } from 'lucide-react';
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
   captureHighAccuracyPosition,
@@ -55,6 +54,7 @@ import {
 } from '../types';
 import { HuellitasMap, MapMarkerItem } from './HuellitasMap';
 import { PawMark } from './PawMark';
+import { PrivateFinderChat } from './PrivateFinderChat';
 import { SafeImage } from './SafeImage';
 
 interface PublicPetCardProps {
@@ -115,13 +115,6 @@ export function PublicPetCard({
   const autoRequestedRef = useRef<string | null>(null);
   const geoAbortRef = useRef<AbortController | null>(null);
 
-  // Optional follow-up note/contact sent privately to owner
-  const [finderName, setFinderName] = useState('');
-  const [finderPhone, setFinderPhone] = useState('');
-  const [finderMessage, setFinderMessage] = useState('');
-  const [sendingNote, setSendingNote] = useState(false);
-  const [noteSent, setNoteSent] = useState(false);
-
   // Load pet and public approximate sightings
   useEffect(() => {
     setGeoState('idle');
@@ -134,10 +127,6 @@ export function PublicPetCard({
     setLastCoords(null);
     setLastAddress(null);
     setConnectedSightingId(null);
-    setNoteSent(false);
-    setFinderName('');
-    setFinderPhone('');
-    setFinderMessage('');
     autoRequestedRef.current = null;
 
     if (isDemo) {
@@ -446,87 +435,6 @@ export function PublicPetCard({
       geoAbortRef.current?.abort();
     };
   }, [pet, initialGpsFix, persistSightingFix, runHighAccuracyCapture]);
-
-  const handleSendNote = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!pet) return;
-    if (!finderMessage.trim() && !finderPhone.trim() && !finderName.trim()) {
-      onNotify('Escribí un mensaje o dejá un teléfono para avisar a su familia.', 'info');
-      return;
-    }
-
-    if (isDemo) {
-      setNoteSent(true);
-      onNotify('Mensaje simulado correctamente (en modo real solo lo ve el dueño).', 'success');
-      return;
-    }
-
-    if (!pet.alertsEnabled) {
-      onNotify('Los avisos automáticos de esta mascota están pausados por su propietario.', 'info');
-      return;
-    }
-
-    setSendingNote(true);
-    const exactLat = lastCoords?.lat ?? pet.approxLat;
-    const exactLng = lastCoords?.lng ?? pet.approxLng;
-    const accuracy = lastCoords?.accuracy ?? 500;
-    const approx = jitterCoordinates(exactLat, exactLng);
-    const sightingId = generateId('msg');
-
-    try {
-      const batch = writeBatch(db);
-      batch.set(doc(db, 'pets', pet.petCode, 'publicSightings', sightingId), {
-        petCode: pet.petCode,
-        approxLat: approx.lat,
-        approxLng: approx.lng,
-        zoneLabel: clampString(
-          lastAddress?.publicArea || pet.approxAreaName || 'Aviso comunitario',
-          FIELD_LIMITS.zoneLabel
-        ),
-        source,
-        finderNote: clampString(
-          finderMessage ? 'Una persona dejó una nota privada para el propietario.' : 'Contacto compartido con la familia.',
-          FIELD_LIMITS.finderNote
-        ),
-        active: true,
-        createdAt: serverTimestamp(),
-      });
-      batch.set(doc(db, 'privateSightings', sightingId), {
-        petCode: pet.petCode,
-        petName: clampString(pet.name, FIELD_LIMITS.petName),
-        ownerId: pet.ownerId,
-        exactLat,
-        exactLng,
-        accuracyMeters: Math.max(0, Math.min(100000, accuracy)),
-        zoneLabel: clampString(
-          lastAddress?.fullAddress || pet.approxAreaName || 'Nota de quien la encontró',
-          FIELD_LIMITS.zoneLabel
-        ),
-        source,
-        finderName: clampString(finderName, FIELD_LIMITS.finderName),
-        finderPhone: clampString(finderPhone, FIELD_LIMITS.finderPhone),
-        finderMessage: clampString(finderMessage, FIELD_LIMITS.finderMessage),
-        isRead: false,
-        active: true,
-        createdAt: serverTimestamp(),
-      });
-      await batch.commit();
-
-      setNoteSent(true);
-      setFinderMessage('');
-      setFinderName('');
-      setFinderPhone('');
-      onNotify('Tu mensaje fue enviado en forma privada al propietario.', 'success');
-    } catch (err) {
-      try {
-        handleFirestoreError(err, OperationType.CREATE, `privateSightings/${sightingId}`);
-      } catch {
-        onNotify('No pudimos enviar el mensaje. Intentá nuevamente.', 'warning');
-      }
-    } finally {
-      setSendingNote(false);
-    }
-  };
 
   const activeSightings = useMemo(
     () => sightings.filter((s) => s.active !== false),
@@ -1035,78 +943,16 @@ export function PublicPetCard({
           )}
         </div>
 
-        <div className="lg:col-span-5 bg-[#F8EFE4] border border-[#E8D9C8] rounded-[2rem] p-6">
-          <div className="flex items-center gap-2 text-[#0E6E68] mb-2">
-            <HeartHandshake className="w-5 h-5 text-[#14857C]" />
-            <h3 className="font-display text-xl font-semibold">Dejar un aviso privado</h3>
-          </div>
-          <p className="text-xs text-[#63564E] leading-relaxed mb-4">
-            Si podés contar cómo está {pet.name} o dónde la viste, este mensaje llegará
-            únicamente a su propietario.
-          </p>
-
-          {noteSent ? (
-            <div className="rounded-2xl bg-white border border-[#9FD5CC] p-5 text-center">
-              <CheckCircle2 className="w-8 h-8 text-[#0E6E68] mx-auto mb-2" />
-              <p className="font-medium text-sm text-[#0E6E68] mb-1">
-                ¡Mensaje enviado a su familia!
-              </p>
-              <p className="text-xs text-[#63564E]">
-                Gracias por tomarte el tiempo de ayudar en HUELLITAS.
-              </p>
-            </div>
-          ) : (
-            <form onSubmit={handleSendNote} className="space-y-3">
-              <input
-                type="text"
-                maxLength={FIELD_LIMITS.finderName}
-                value={finderName}
-                onChange={(e) => setFinderName(e.target.value)}
-                placeholder="Tu nombre (opcional)"
-                className="w-full h-11 px-4 rounded-xl border border-[#DCC7B0] bg-white text-sm text-[#26201D] focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/20"
-              />
-              <input
-                type="tel"
-                maxLength={FIELD_LIMITS.finderPhone}
-                value={finderPhone}
-                onChange={(e) => setFinderPhone(e.target.value)}
-                placeholder="Tu teléfono o WhatsApp (opcional)"
-                className="w-full h-11 px-4 rounded-xl border border-[#DCC7B0] bg-white text-sm text-[#26201D] focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/20"
-              />
-              <textarea
-                rows={3}
-                maxLength={FIELD_LIMITS.finderMessage}
-                value={finderMessage}
-                onChange={(e) => setFinderMessage(e.target.value)}
-                placeholder="Ej.: Está tranquila junto a la plaza, tiene agua."
-                className="w-full p-3.5 rounded-xl border border-[#DCC7B0] bg-white text-sm text-[#26201D] resize-none focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/20"
-              />
-              <div className="flex items-center justify-between gap-2 text-[11px] text-[#63564E] px-1">
-                <span>
-                  {lastCoords
-                    ? `Se adjunta tu ubicación exacta (±${lastCoords.accuracy} m).`
-                    : 'Sin ubicación exacta del celular adjunta.'}
-                </span>
-                {!lastCoords && pet.alertsEnabled && (
-                  <button
-                    type="button"
-                    disabled={geoState === 'requesting'}
-                    onClick={() => void runHighAccuracyCapture(pet)}
-                    className="font-medium text-[#0E6E68] hover:text-[#14857C] underline underline-offset-2 whitespace-nowrap cursor-pointer disabled:opacity-50"
-                  >
-                    {geoState === 'requesting' ? 'Ubicando...' : 'Activar GPS'}
-                  </button>
-                )}
-              </div>
-              <button
-                type="submit"
-                disabled={sendingNote || !pet.alertsEnabled}
-                className="w-full h-11 rounded-xl bg-[#0E6E68] text-[#FFFBF6] text-sm font-medium hover:bg-[#0A5652] disabled:opacity-55 transition-colors cursor-pointer"
-              >
-                {sendingNote ? 'Enviando aviso...' : 'Enviar aviso privado al dueño'}
-              </button>
-            </form>
-          )}
+        <div className="lg:col-span-5">
+          <PrivateFinderChat
+            pet={pet}
+            isDemo={isDemo}
+            lastCoords={lastCoords}
+            lastAddress={lastAddress}
+            requestingGps={geoState === 'requesting'}
+            onRequestGps={() => void runHighAccuracyCapture(pet)}
+            onNotify={onNotify}
+          />
         </div>
       </div>
     </div>

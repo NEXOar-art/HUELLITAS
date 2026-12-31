@@ -101,6 +101,43 @@ export interface PrivateSighting {
   createdAt?: Timestamp | null;
 }
 
+export type ChatSenderRole = 'finder' | 'owner';
+
+export interface PrivateChatThread {
+  id: string;
+  threadId: string;
+  petCode: string;
+  petName: string;
+  ownerId: string;
+  finderName: string;
+  lastMessagePreview: string;
+  lastSenderRole: ChatSenderRole;
+  hasLocation: boolean;
+  hasPhoto: boolean;
+  unreadForOwner: number;
+  unreadForFinder: number;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export interface PrivateChatMessage {
+  id: string;
+  threadId: string;
+  petCode: string;
+  ownerId: string;
+  senderRole: ChatSenderRole;
+  senderName: string;
+  text: string;
+  hasPhoto: boolean;
+  photoId: string;
+  hasLocation: boolean;
+  lat: number;
+  lng: number;
+  accuracyMeters: number;
+  addressLabel: string;
+  createdAt?: Timestamp | null;
+}
+
 // Validation limits synced verbatim with firebase-blueprint.json & firestore.rules
 export const FIELD_LIMITS = {
   displayName: 80,
@@ -130,6 +167,10 @@ export const FIELD_LIMITS = {
   finderName: 80,
   finderPhone: 40,
   finderMessage: 400,
+  chatText: 800,
+  chatPreview: 180,
+  addressLabel: 200,
+  chatPhotoDataUrl: 200000,
 } as const;
 
 export const PET_CODE_REGEX = /^[A-Z0-9-]+$/;

@@ -141,6 +141,71 @@
         "zoneLabel", "source", "finderName", "finderPhone", "finderMessage",
         "isRead", "active", "createdAt"
       ]
+    },
+    "PrivateChatThread": {
+      "title": "PrivateChatThread",
+      "description": "Hilo privado entre quien encontró la mascota y su propietario, identificado por una clave aleatoria no enumerable.",
+      "type": "object",
+      "properties": {
+        "threadId": { "type": "string", "minLength": 20, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "petCode": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "petName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "finderName": { "type": "string", "maxLength": 80 },
+        "lastMessagePreview": { "type": "string", "maxLength": 180 },
+        "lastSenderRole": { "type": "string", "enum": ["finder", "owner"] },
+        "hasLocation": { "type": "boolean" },
+        "hasPhoto": { "type": "boolean" },
+        "unreadForOwner": { "type": "number" },
+        "unreadForFinder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "threadId", "petCode", "petName", "ownerId", "finderName",
+        "lastMessagePreview", "lastSenderRole", "hasLocation", "hasPhoto",
+        "unreadForOwner", "unreadForFinder", "createdAt", "updatedAt"
+      ]
+    },
+    "PrivateChatMessage": {
+      "title": "PrivateChatMessage",
+      "description": "Mensaje individual dentro de un chat privado (texto, referencia a foto y ubicación GPS exacta).",
+      "type": "object",
+      "properties": {
+        "threadId": { "type": "string", "minLength": 20, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "petCode": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderRole": { "type": "string", "enum": ["finder", "owner"] },
+        "senderName": { "type": "string", "maxLength": 80 },
+        "text": { "type": "string", "maxLength": 800 },
+        "hasPhoto": { "type": "boolean" },
+        "photoId": { "type": "string", "maxLength": 128 },
+        "hasLocation": { "type": "boolean" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "accuracyMeters": { "type": "number" },
+        "addressLabel": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "threadId", "petCode", "ownerId", "senderRole", "senderName", "text",
+        "hasPhoto", "photoId", "hasLocation", "lat", "lng", "accuracyMeters",
+        "addressLabel", "createdAt"
+      ]
+    },
+    "ChatPhoto": {
+      "title": "ChatPhoto",
+      "description": "Fotografía comprimida tomada desde la cámara de la app para el chat privado.",
+      "type": "object",
+      "properties": {
+        "photoId": { "type": "string", "minLength": 20, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "threadId": { "type": "string", "minLength": 20, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "petCode": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dataUrl": { "type": "string", "maxLength": 200000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["photoId", "threadId", "petCode", "ownerId", "dataUrl", "createdAt"]
     }
   },
   "firestore": {
@@ -150,6 +215,9 @@
     "/collarCodes/{code}": { "schema": { "$ref": "#/entities/CollarCode" }, "description": "Códigos de collar asignados (sin PII)." },
     "/petPrivate/{petCode}": { "schema": { "$ref": "#/entities/PetPrivate" }, "description": "Datos privados del hogar." },
     "/pets/{petCode}/publicSightings/{sightingId}": { "schema": { "$ref": "#/entities/PublicSighting" }, "description": "Avistamientos públicos aproximados activos." },
-    "/privateSightings/{sightingId}": { "schema": { "$ref": "#/entities/PrivateSighting" }, "description": "Avistamientos privados exactos del propietario." }
+    "/privateSightings/{sightingId}": { "schema": { "$ref": "#/entities/PrivateSighting" }, "description": "Avistamientos privados exactos del propietario." },
+    "/privateChats/{threadId}": { "schema": { "$ref": "#/entities/PrivateChatThread" }, "description": "Hilos privados de conversación entre quien encontró la mascota y el propietario." },
+    "/privateChats/{threadId}/messages/{messageId}": { "schema": { "$ref": "#/entities/PrivateChatMessage" }, "description": "Mensajes en tiempo real del chat privado con foto y ubicación." },
+    "/chatPhotos/{photoId}": { "schema": { "$ref": "#/entities/ChatPhoto" }, "description": "Fotografías comprimidas adjuntas a mensajes del chat privado." }
   }
 }

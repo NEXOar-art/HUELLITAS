@@ -132,3 +132,65 @@ export async function resolvePetPhotoUrl(photoUrl?: string): Promise<string> {
 export function cachePetPhoto(petCode: string, dataUrl: string): void {
   photoCache.set(petCode, dataUrl);
 }
+
+const chatPhotoCache = new Map<string, string>();
+
+export function cacheChatPhoto(photoId: string, dataUrl: string): void {
+  if (photoId && dataUrl) {
+    chatPhotoCache.set(photoId, dataUrl);
+  }
+}
+
+export function getCachedChatPhoto(photoId: string): string {
+  return chatPhotoCache.get(photoId) || '';
+}
+
+export async function resolveChatPhotoUrl(photoId: string): Promise<string> {
+  if (!photoId) return '';
+  const cached = chatPhotoCache.get(photoId);
+  if (cached) return cached;
+  try {
+    const snap = await getDoc(doc(db, 'chatPhotos', photoId));
+    if (snap.exists()) {
+      const dataUrl = String((snap.data() as { dataUrl?: string }).dataUrl || '');
+      if (dataUrl) {
+        chatPhotoCache.set(photoId, dataUrl);
+        return dataUrl;
+      }
+    }
+  } catch {
+    // Graceful empty fallback if offline or denied
+  }
+  return '';
+}
+
+export async function compressCanvasToJpegDataUrl(
+  sourceCanvas: HTMLCanvasElement,
+  maxDimension = 640,
+  initialQuality = 0.72
+): Promise<string> {
+  const scale = Math.min(1, maxDimension / Math.max(sourceCanvas.width, sourceCanvas.height));
+  const width = Math.max(1, Math.round(sourceCanvas.width * scale));
+  const height = Math.max(1, Math.round(sourceCanvas.height * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('No se pudo procesar la foto capturada.');
+  ctx.fillStyle = '#FFFBF6';
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(sourceCanvas, 0, 0, width, height);
+
+  let result = canvas.toDataURL('image/jpeg', initialQuality);
+  if (result.length > MAX_DATA_URL_LENGTH) {
+    result = canvas.toDataURL('image/jpeg', 0.56);
+  }
+  if (result.length > MAX_DATA_URL_LENGTH) {
+    const small = document.createElement('canvas');
+    small.width = Math.max(1, Math.round(width * 0.7));
+    small.height = Math.max(1, Math.round(height * 0.7));
+    small.getContext('2d')?.drawImage(canvas, 0, 0, small.width, small.height);
+    result = small.toDataURL('image/jpeg', 0.52);
+  }
+  return result;
+}

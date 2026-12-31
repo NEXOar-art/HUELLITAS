@@ -66,6 +66,7 @@ import {
   PET_STATUS_LABELS,
   PetPrivate,
   PetStatus,
+  PrivateChatThread,
   PrivateSighting,
   SIZE_LABELS,
   SPECIES_LABELS,
@@ -73,6 +74,7 @@ import {
 } from '../types';
 import { HuellitasMap, MapMarkerItem } from './HuellitasMap';
 import { NfcQrModal } from './NfcQrModal';
+import { OwnerChatInbox } from './OwnerChatInbox';
 import { PawMark, ReunionPawBurst } from './PawMark';
 import { PetFormModal, PetFormPayload } from './PetFormModal';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -89,7 +91,7 @@ interface OwnerDashboardProps {
   onNotify: (msg: string, tone?: 'success' | 'info' | 'warning') => void;
 }
 
-type OwnerTab = 'pets' | 'sightings' | 'profile';
+type OwnerTab = 'pets' | 'sightings' | 'chats' | 'profile';
 
 export function OwnerDashboard({
   user,
@@ -105,6 +107,7 @@ export function OwnerDashboard({
   const [pets, setPets] = useState<Pet[]>([]);
   const [petPrivates, setPetPrivates] = useState<Record<string, PetPrivate>>({});
   const [sightings, setSightings] = useState<PrivateSighting[]>([]);
+  const [chatThreads, setChatThreads] = useState<PrivateChatThread[]>([]);
   const [loadingPets, setLoadingPets] = useState(true);
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -285,6 +288,42 @@ export function OwnerDashboard({
       },
       (err) => {
         handleFirestoreError(err, OperationType.LIST, 'privateSightings');
+      }
+    );
+    return unsub;
+  }, [authReady, uid]);
+
+  // Live subscription to private finder <-> owner chat threads
+  useEffect(() => {
+    if (!authReady || !uid) {
+      setChatThreads([]);
+      return;
+    }
+    const q = query(
+      collection(db, 'privateChats'),
+      where('ownerId', '==', uid),
+      limit(30)
+    );
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const list = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<PrivateChatThread, 'id'>),
+        }));
+        list.sort((a, b) => {
+          const ta = a.updatedAt?.toMillis?.() ?? Date.now();
+          const tb = b.updatedAt?.toMillis?.() ?? Date.now();
+          return tb - ta;
+        });
+        setChatThreads(list);
+      },
+      (err) => {
+        try {
+          handleFirestoreError(err, OperationType.LIST, 'privateChats');
+        } catch {
+          // Graceful recovery
+        }
       }
     );
     return unsub;
@@ -791,6 +830,10 @@ export function OwnerDashboard({
   }, [sightings]);
 
   const unreadCount = sightings.filter((s) => !s.isRead && s.active !== false).length;
+  const unreadChatsCount = useMemo(
+    () => chatThreads.reduce((acc, t) => acc + (t.unreadForOwner || 0), 0),
+    [chatThreads]
+  );
   const lostCount = pets.filter((p) => p.status === 'lost').length;
   const totalNfcWrites = pets.reduce((acc, p) => acc + (p.nfcWritesCount || 0), 0);
 
@@ -1080,6 +1123,10 @@ export function OwnerDashboard({
             {
               id: 'sightings',
               label: unreadCount > 0 ? `Mapa y avisos (${unreadCount})` : 'Mapa y avisos',
+            },
+            {
+              id: 'chats',
+              label: unreadChatsCount > 0 ? `Chats (${unreadChatsCount})` : 'Chats',
             },
             { id: 'profile', label: 'Mi perfil' },
           ] as const
@@ -1561,6 +1608,23 @@ export function OwnerDashboard({
                 </ul>
               )}
             </div>
+          </motion.div>
+        )}
+
+        {tab === 'chats' && (
+          <motion.div
+            key="owner-chats"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.22 }}
+          >
+            <OwnerChatInbox
+              threads={chatThreads}
+              uid={user.uid}
+              emailVerified={emailVerified}
+              onNotify={onNotify}
+            />
           </motion.div>
         )}
 

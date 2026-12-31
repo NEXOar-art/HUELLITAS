@@ -1,6 +1,9 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  Check,
   CheckCircle2,
+  Copy,
+  ExternalLink,
   Eye,
   EyeOff,
   Lock,
@@ -10,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { FormEvent, useEffect, useState } from 'react';
+import firebaseConfig from '../../firebase-applet-config.json';
 import {
   resetPasswordWithEmail,
   signInWithEmail,
@@ -68,11 +72,15 @@ export function AuthModal({ open, onClose, onSuccess }: AuthModalProps) {
   const [loadingGoogle, setLoadingGoogle] = useState(false);
   const [loadingEmail, setLoadingEmail] = useState(false);
   const [error, setError] = useState('');
+  const [unauthorizedHost, setUnauthorizedHost] = useState('');
+  const [copiedHost, setCopiedHost] = useState(false);
   const [info, setInfo] = useState('');
 
   useEffect(() => {
     if (!open) return;
     setError('');
+    setUnauthorizedHost('');
+    setCopiedHost(false);
     setInfo('');
     setLoadingGoogle(false);
     setLoadingEmail(false);
@@ -89,6 +97,7 @@ export function AuthModal({ open, onClose, onSuccess }: AuthModalProps) {
   const handleGoogleSignIn = async () => {
     setLoadingGoogle(true);
     setError('');
+    setUnauthorizedHost('');
     setInfo('');
     try {
       await signInWithGoogle();
@@ -96,6 +105,9 @@ export function AuthModal({ open, onClose, onSuccess }: AuthModalProps) {
       onClose();
     } catch (err) {
       const code = (err as { code?: string })?.code || '';
+      if (code === 'auth/unauthorized-domain' && typeof window !== 'undefined') {
+        setUnauthorizedHost(window.location.hostname);
+      }
       setError(
         mapAuthError(
           code,
@@ -104,6 +116,17 @@ export function AuthModal({ open, onClose, onSuccess }: AuthModalProps) {
       );
     } finally {
       setLoadingGoogle(false);
+    }
+  };
+
+  const handleCopyHost = async () => {
+    if (!unauthorizedHost) return;
+    try {
+      await navigator.clipboard.writeText(unauthorizedHost);
+      setCopiedHost(true);
+      window.setTimeout(() => setCopiedHost(false), 2000);
+    } catch {
+      // Clipboard blocked in some browsers
     }
   };
 
@@ -291,8 +314,41 @@ export function AuthModal({ open, onClose, onSuccess }: AuthModalProps) {
             )}
 
             {error && (
-              <div className="mb-4 rounded-2xl border border-[#F4B8AE] bg-[#FFF0EC] px-4 py-3 text-xs text-[#8F2C20] leading-relaxed">
-                {error}
+              <div className="mb-4 rounded-2xl border border-[#F4B8AE] bg-[#FFF0EC] px-4 py-3 text-xs text-[#8F2C20] leading-relaxed space-y-2.5">
+                <p>{error}</p>
+                {unauthorizedHost && (
+                  <div className="space-y-2 pt-1 border-t border-[#F4B8AE]/70">
+                    <p className="text-[11px] font-medium">
+                      1. Copiá este dominio y agregalo en <strong>Dominios autorizados</strong> de
+                      Firebase Console:
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <code className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white border border-[#F4B8AE] font-mono text-[10px] text-[#26201D] truncate">
+                        {unauthorizedHost}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyHost()}
+                        className="px-2.5 py-1.5 rounded-lg bg-[#0E6E68] text-[#FFFBF6] text-[10px] font-medium inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                      >
+                        {copiedHost ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                        <span>{copiedHost ? 'Copiado' : 'Copiar'}</span>
+                      </button>
+                    </div>
+                    <a
+                      href={`https://console.firebase.google.com/project/${firebaseConfig.projectId}/authentication/settings`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0E6E68] underline underline-offset-2"
+                    >
+                      <span>Abrir Dominios autorizados en Firebase Console</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <p className="text-[10px] text-[#8F2C20]/90">
+                      Mientras tanto, también podés entrar abajo con tu correo y contraseña.
+                    </p>
+                  </div>
+                )}
               </div>
             )}
 

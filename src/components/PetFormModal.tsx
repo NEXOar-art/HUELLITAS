@@ -33,6 +33,7 @@ import {
   PetSpecies,
 } from '../types';
 import { HuellitasMap } from './HuellitasMap';
+import { MembershipCard } from './MembershipCard';
 import { SafeImage } from './SafeImage';
 
 export interface PetFormPayload {
@@ -869,6 +870,11 @@ export function PetFormModal({
                     placeholder="Teléfono veterinario"
                     className="h-10 px-3.5 rounded-xl border border-[#E8D9C8] bg-[#FFFBF6] text-xs focus:outline-none"
                   />
+                </div>
+
+                {/* Fixed private monthly membership contribution card (Soy Dueño only) */}
+                <div className="pt-2">
+                  <MembershipCard compact onNotify={onNotify} />
                 </div>
               </div>
 

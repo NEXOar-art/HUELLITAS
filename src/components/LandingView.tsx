@@ -4,6 +4,9 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
   ArrowRight,
+  BookOpen,
+  Download,
+  ExternalLink,
   Lock,
   MapPin,
   QrCode,
@@ -533,6 +536,75 @@ export function LandingView({
             </div>
           </div>
         </motion.div>
+      </section>
+
+      {/* FREE DOWNLOADABLE PET CARE GUIDE (PDF) */}
+      <section id="guia-cuidado" className="max-w-7xl mx-auto px-5 md:px-8 pb-20">
+        <div className="gsap-reveal rounded-[2rem] overflow-hidden border border-[#E8D9C8] bg-gradient-to-br from-[#0E6E68] via-[#0E6E68] to-[#0A5652] text-[#FFFBF6] grid grid-cols-1 lg:grid-cols-12 items-stretch shadow-[0_24px_60px_-30px_rgba(14,110,104,0.55)]">
+          <div className="lg:col-span-8 p-7 md:p-10 lg:p-12 flex flex-col justify-center">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#F2C14E] mb-3">
+              <BookOpen className="w-4 h-4 shrink-0" />
+              <span>Descarga libre y gratuita · Guía práctica en PDF (5 páginas)</span>
+            </div>
+            <h2 className="font-display text-2xl sm:text-3xl md:text-4xl font-semibold leading-tight mb-3 text-balance">
+              Guía Integral para el Cuidado de Perros y Gatos
+            </h2>
+            <p className="text-sm md:text-[15px] text-[#E0F4F1] leading-relaxed max-w-2xl mb-6">
+              Descargá nuestra guía práctica lista para leer o imprimir desde cualquier celular o
+              computadora, sin necesidad de iniciar sesión. Reúne recomendaciones esenciales para
+              cuidar mejor a tu perro o gato todos los días.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs text-[#BCE6DF] mb-8 max-w-2xl">
+              <p>· Los 10 consejos esenciales de cuidado diario</p>
+              <p>· Controles veterinarios según etapa de vida</p>
+              <p>· Microchip y collar con chapita o QR</p>
+              <p>· Qué hacer si encontrás una mascota perdida</p>
+              <p>· Socialización de cachorros y adultos</p>
+              <p>· Alimentos tóxicos, botiquín y primeros auxilios</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <a
+                href="/assets/aistudio/Gu_a_Integral_para_el_Cuidado_de_Mascotas_8badeb0e.pdf"
+                download="Guia-Integral-para-el-Cuidado-de-Perros-y-Gatos.pdf"
+                className="huellitas-coral-btn inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-2xl text-[#FFFBF6] text-sm font-semibold whitespace-nowrap shrink-0 transition-transform hover:-translate-y-0.5 active:scale-[0.98]"
+              >
+                <Download className="w-4 h-4" />
+                <span>Descargar guía (PDF)</span>
+              </a>
+              <a
+                href="/assets/aistudio/Gu_a_Integral_para_el_Cuidado_de_Mascotas_8badeb0e.pdf"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-[#FFFBF6]/12 border border-[#FFFBF6]/25 text-[#FFFBF6] text-sm font-medium hover:bg-[#FFFBF6]/20 transition-colors whitespace-nowrap shrink-0"
+              >
+                <ExternalLink className="w-4 h-4" />
+                <span>Leer en pantalla</span>
+              </a>
+            </div>
+          </div>
+
+          <div className="lg:col-span-4 bg-[#FFFBF6]/8 border-t lg:border-t-0 lg:border-l border-[#FFFBF6]/15 p-7 md:p-9 flex flex-col items-center justify-center text-center">
+            <div className="w-full max-w-[230px] rounded-2xl bg-[#FFFBF6] text-[#26201D] p-5 shadow-2xl border border-[#E8D9C8] rotate-1 hover:rotate-0 transition-transform duration-300">
+              <div className="h-1.5 rounded-full huellitas-logo-gradient mb-4" />
+              <p className="text-[10px] font-semibold tracking-wider text-[#D44A3A] uppercase mb-1">
+                Tenencia responsable
+              </p>
+              <p className="font-display text-lg font-semibold text-[#0E6E68] leading-snug mb-3">
+                Guía Integral para el Cuidado de Perros y Gatos
+              </p>
+              <div className="rounded-xl overflow-hidden aspect-[4/3] mb-3 bg-[#F8EFE4]">
+                <SafeImage
+                  src="/src/assets/images/cat_owner_reunion_1798598278176.jpg"
+                  alt="Portada ilustrada de la Guía Integral para el Cuidado de Perros y Gatos"
+                  className="w-full h-full object-cover object-[center_25%]"
+                />
+              </div>
+              <p className="text-[11px] font-medium text-[#63564E]">
+                PDF · 5 páginas · Acceso libre
+              </p>
+            </div>
+          </div>
+        </div>
       </section>
 
       {/* QUIET FOOTER */}

@@ -74,6 +74,7 @@ import {
   UserProfile,
 } from '../types';
 import { HuellitasMap, MapMarkerItem } from './HuellitasMap';
+import { MembershipCard } from './MembershipCard';
 import { NfcQrModal } from './NfcQrModal';
 import { OwnerChatInbox } from './OwnerChatInbox';
 import { PawMark, ReunionPawBurst } from './PawMark';
@@ -1805,6 +1806,10 @@ export function OwnerDashboard({
                 {savingProfile ? 'Guardando...' : 'Guardar perfil'}
               </button>
             </form>
+
+            <div className="pt-5 border-t border-[#F8EFE4]">
+              <MembershipCard onNotify={onNotify} />
+            </div>
 
             <div className="pt-5 border-t border-[#F8EFE4] flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-xs text-[#63564E]">

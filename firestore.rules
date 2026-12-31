@@ -126,7 +126,7 @@ service cloud.firestore {
 
     function isValidCollarCode(data) {
       return data.keys().hasAll(['code', 'serial', 'petCode', 'ownerId', 'status', 'claimedAt'])
-        && data.keys().hasOnly(['code', 'serial', 'petCode', 'ownerId', 'status', 'claimedAt'])
+        && data.keys().hasOnly(['code', 'serial', 'petCode', 'ownerId', 'status', 'claimedAt', 'qrActivated', 'qrActivatedAt'])
         && isValidPetCode(data.code)
         && (data.serial is int || data.serial is float)
         && data.serial >= 0
@@ -134,7 +134,9 @@ service cloud.firestore {
         && isValidPetCode(data.petCode)
         && isValidId(data.ownerId)
         && data.status == 'used'
-        && data.claimedAt is timestamp;
+        && data.claimedAt is timestamp
+        && (!('qrActivated' in data) || data.qrActivated is bool)
+        && (!('qrActivatedAt' in data) || data.qrActivatedAt is timestamp);
     }
 
     function isValidPetPrivate(data) {
@@ -312,9 +314,22 @@ service cloud.firestore {
         && incoming().petCode == code
         && incoming().ownerId == request.auth.uid
         && incoming().claimedAt == request.time
+        && (!('qrActivatedAt' in incoming()) || incoming().qrActivatedAt == request.time)
         && existsAfter(/databases/$(database)/documents/pets/$(code))
         && getAfter(/databases/$(database)/documents/pets/$(code)).data.ownerId == request.auth.uid;
-      allow update: if false;
+      allow update: if isVerifiedUser()
+        && isValidPetCode(code)
+        && isValidCollarCode(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().code == existing().code
+        && incoming().petCode == existing().petCode
+        && incoming().serial == existing().serial
+        && incoming().status == existing().status
+        && incoming().claimedAt == existing().claimedAt
+        && incoming().qrActivated == true
+        && incoming().qrActivatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['qrActivated', 'qrActivatedAt']);
       allow delete: if isVerifiedUser()
         && isValidPetCode(code)
         && (existing().ownerId == request.auth.uid || isAdmin());
@@ -588,7 +603,14 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && existsAfter(/databases/$(database)/documents/privateChats/$(incoming().threadId))
         && incoming().petCode == getAfter(/databases/$(database)/documents/privateChats/$(incoming().threadId)).data.petCode
-        && incoming().ownerId == getAfter(/databases/$(database)/documents/privateChats/$(incoming().threadId)).data.ownerId;
+        && incoming().ownerId == getAfter(/databases/$(database)/documents/privateChats/$(incoming().threadId)).data.ownerId
+        && (
+          (isVerifiedUser() && request.auth.uid == incoming().ownerId)
+          || (
+            exists(/databases/$(database)/documents/pets/$(incoming().petCode))
+            && get(/databases/$(database)/documents/pets/$(incoming().petCode)).data.alertsEnabled == true
+          )
+        );
       allow update: if false;
       allow delete: if isVerifiedUser()
         && isValidSecretId(photoId)

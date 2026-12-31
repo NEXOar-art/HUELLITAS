@@ -642,8 +642,8 @@ export function PublicPetCard({
               <div className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
-                  No se concedió permiso GPS. Igual podés escribir por WhatsApp o dejar un aviso
-                  abajo.
+                  No se concedió permiso GPS. Igual podés escribir por WhatsApp o usar el chat
+                  privado con cámara abajo.
                 </span>
               </div>
               <button
@@ -823,8 +823,8 @@ export function PublicPetCard({
               </div>
             ) : (
               <p className="text-sm text-[#63564E]">
-                El propietario mantiene sus datos en privado. Podés enviarle un aviso confidencial
-                mediante el formulario de abajo para ayudarla a volver a casa.
+                El propietario mantiene sus datos en privado. Podés enviarle una foto y su ubicación
+                en el chat privado de abajo para ayudarla a volver a casa.
               </p>
             )}
           </div>

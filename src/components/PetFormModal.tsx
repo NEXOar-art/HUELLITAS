@@ -1,14 +1,20 @@
 import { doc, getDoc } from 'firebase/firestore';
 import { AnimatePresence, motion } from 'framer-motion';
-import { CheckCircle2, MapPin, RefreshCw, Upload, X } from 'lucide-react';
+import { CheckCircle2, Lock, MapPin, QrCode, RefreshCw, Upload, X } from 'lucide-react';
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
-import { findNextAvailableCode, isOfficialCode } from '../lib/codes';
+import {
+  findNextAvailableCode,
+  getOfficialCodeSerial,
+  isOfficialCode,
+  TOTAL_OFFICIAL_CODES,
+} from '../lib/codes';
 import { db } from '../lib/firebase';
 import {
   captureHighAccuracyPosition,
   getAccuracyLabel,
   MAX_GPS_ACCURACY_METERS,
 } from '../lib/geolocation';
+import { generateOfficialQrDataUrl } from '../lib/qrCollar';
 import { PET_PHOTO_DOC_PREFIX, uploadPetPhoto } from '../lib/storage';
 import {
   clampString,
@@ -111,11 +117,15 @@ export function PetFormModal({
   const [photoPreview, setPhotoPreview] = useState(CURATED_PHOTOS[0].url);
   const [pendingPhotoDataUrl, setPendingPhotoDataUrl] = useState<string | undefined>(undefined);
   const [codeStatus, setCodeStatus] = useState<'idle' | 'checking' | 'available' | 'taken' | 'invalid'>('idle');
+  const [previewQrUrl, setPreviewQrUrl] = useState('');
   const [uploading, setUploading] = useState(false);
   const [calibratingGps, setCalibratingGps] = useState(false);
   const [gpsProgress, setGpsProgress] = useState<string>('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  const normalizedPreviewCode = normalizePetCode(petCode);
+  const officialSerial = getOfficialCodeSerial(normalizedPreviewCode);
 
   const usedPetCodesRef = useRef(usedPetCodes);
   usedPetCodesRef.current = usedPetCodes;
@@ -218,6 +228,25 @@ export function PetFormModal({
       window.clearTimeout(timer);
     };
   }, [open, isEditing, petCode]);
+
+  // Live preview of the deterministic pre-established QR assigned to this collar code
+  useEffect(() => {
+    if (!open || !isValidPetCodeFormat(normalizedPreviewCode)) {
+      setPreviewQrUrl('');
+      return;
+    }
+    let active = true;
+    generateOfficialQrDataUrl(normalizedPreviewCode, 280)
+      .then((url) => {
+        if (active) setPreviewQrUrl(url);
+      })
+      .catch(() => {
+        if (active) setPreviewQrUrl('');
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, normalizedPreviewCode]);
 
   const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -439,61 +468,105 @@ export function PetFormModal({
             )}
 
             <form onSubmit={handleSubmit} className="space-y-6">
-              {/* Collar Code section */}
-              <div className="rounded-2xl bg-[#E0F4F1]/75 border border-[#9FD5CC] p-5 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="text-xs font-semibold text-[#0E6E68]">
-                    Código alfanumérico impreso en el collar *
-                  </label>
-                  {!isEditing && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = findNextAvailableCode(usedPetCodes || new Set());
-                        if (next) setPetCode(next.code);
-                      }}
-                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0E6E68] hover:underline cursor-pointer"
-                    >
-                      <RefreshCw className="w-3 h-3" />
-                      <span>Usar código disponible sugerido</span>
-                    </button>
-                  )}
+              {/* Collar Code & Pre-established QR Activation section */}
+              <div className="rounded-2xl bg-[#E0F4F1]/75 border border-[#9FD5CC] p-5 space-y-4">
+                <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+                  <div className="flex-1 min-w-0 w-full space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="text-xs font-semibold text-[#0E6E68]">
+                        Código alfanumérico impreso en el collar *
+                      </label>
+                      {!isEditing && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = findNextAvailableCode(usedPetCodes || new Set());
+                            if (next) setPetCode(next.code);
+                          }}
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0E6E68] hover:underline cursor-pointer"
+                        >
+                          <RefreshCw className="w-3 h-3" />
+                          <span>Usar código disponible sugerido</span>
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      required
+                      type="text"
+                      disabled={isEditing}
+                      maxLength={FIELD_LIMITS.petCodeMax}
+                      value={petCode}
+                      onChange={(e) => setPetCode(e.target.value.toUpperCase())}
+                      placeholder="Ej.: HL-0001-XXXX"
+                      className="w-full h-11 px-4 rounded-xl border border-[#9FD5CC] bg-white font-mono text-sm font-semibold tracking-wider text-[#0E6E68] disabled:bg-[#F8EFE4] focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/20"
+                    />
+                    {officialSerial > 0 && (
+                      <p className="text-[11px] font-semibold text-[#0E6E68] flex items-center gap-1.5">
+                        <QrCode className="w-3.5 h-3.5 text-[#14857C] shrink-0" />
+                        <span>
+                          Código oficial #{String(officialSerial).padStart(4, '0')} de{' '}
+                          {TOTAL_OFFICIAL_CODES.toLocaleString('es-AR')} · QR preestablecido listo
+                        </span>
+                      </p>
+                    )}
+                    {!isEditing && (
+                      <p className="text-[11px]">
+                        {codeStatus === 'checking' && (
+                          <span className="text-[#63564E]">Verificando disponibilidad del código...</span>
+                        )}
+                        {codeStatus === 'available' && (
+                          <span className="inline-flex items-center gap-1 text-[#0E6E68] font-medium">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-[#14857C]" />
+                            {isOfficialCode(petCode)
+                              ? 'Código oficial disponible: su QR se activará al guardar.'
+                              : 'Código disponible para registrar.'}
+                          </span>
+                        )}
+                        {codeStatus === 'taken' && (
+                          <span className="text-[#B33628] font-medium">
+                            Este código ya está asignado a otra mascota. Revisá el collar o elegí otro.
+                          </span>
+                        )}
+                        {codeStatus === 'invalid' && (
+                          <span className="text-[#B33628]">
+                            Usá entre 4 y 32 caracteres (solo letras, números y guiones).
+                          </span>
+                        )}
+                      </p>
+                    )}
+                    <p className="text-[11px] text-[#63564E] flex items-start gap-1.5 leading-snug">
+                      <Lock className="w-3.5 h-3.5 text-[#D44A3A] shrink-0 mt-0.5" />
+                      <span>
+                        Al guardar los datos de tu mascota se activa este QR preestablecido.{' '}
+                        <strong>Solo vos (rol «Soy Dueño»)</strong> podrás descargarlo para
+                        adherirlo en la parte de atrás del collar.
+                      </span>
+                    </p>
+                  </div>
+
+                  {/* Pre-established QR live preview (locked for download until saved) */}
+                  <div className="shrink-0 self-center sm:self-auto bg-white border border-[#9FD5CC] rounded-2xl p-2.5 text-center w-32">
+                    {previewQrUrl ? (
+                      <img
+                        src={previewQrUrl}
+                        alt={`Vista previa del QR oficial ${normalizedPreviewCode}`}
+                        className={`w-24 h-24 mx-auto rounded-lg transition-opacity ${
+                          codeStatus === 'taken' ? 'opacity-25 grayscale' : 'opacity-95'
+                        }`}
+                      />
+                    ) : (
+                      <div className="w-24 h-24 mx-auto rounded-lg bg-[#F8EFE4] flex items-center justify-center text-[#14857C]/60">
+                        <QrCode className="w-8 h-8" />
+                      </div>
+                    )}
+                    <p className="text-[10px] font-semibold text-[#0E6E68] mt-1.5 leading-tight">
+                      {isEditing ? 'QR asignado' : 'QR preestablecido'}
+                    </p>
+                    <p className="text-[9px] text-[#63564E] leading-tight">
+                      {isEditing ? 'Listo en NFC y QR' : 'Se activa al guardar'}
+                    </p>
+                  </div>
                 </div>
-                <input
-                  required
-                  type="text"
-                  disabled={isEditing}
-                  maxLength={FIELD_LIMITS.petCodeMax}
-                  value={petCode}
-                  onChange={(e) => setPetCode(e.target.value.toUpperCase())}
-                  placeholder="Ej.: HL-0001-XXXX"
-                  className="w-full h-11 px-4 rounded-xl border border-[#9FD5CC] bg-white font-mono text-sm font-semibold tracking-wider text-[#0E6E68] disabled:bg-[#F8EFE4] focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/20"
-                />
-                {!isEditing && (
-                  <p className="text-[11px]">
-                    {codeStatus === 'checking' && (
-                      <span className="text-[#63564E]">Verificando disponibilidad del código...</span>
-                    )}
-                    {codeStatus === 'available' && (
-                      <span className="inline-flex items-center gap-1 text-[#0E6E68] font-medium">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[#14857C]" />
-                        {isOfficialCode(petCode)
-                          ? 'Código oficial de HUELLITAS disponible.'
-                          : 'Código disponible para registrar.'}
-                      </span>
-                    )}
-                    {codeStatus === 'taken' && (
-                      <span className="text-[#B33628] font-medium">
-                        Este código ya está asignado a otra mascota. Revisá el collar o elegí otro.
-                      </span>
-                    )}
-                    {codeStatus === 'invalid' && (
-                      <span className="text-[#B33628]">
-                        Usá entre 4 y 32 caracteres (solo letras, números y guiones).
-                      </span>
-                    )}
-                  </p>
-                )}
               </div>
 
               {/* Photo section */}

@@ -19,6 +19,8 @@ export interface CollarCode {
   ownerId: string;
   status: 'used';
   claimedAt?: Timestamp | null;
+  qrActivated?: boolean;
+  qrActivatedAt?: Timestamp | null;
 }
 
 export interface UserProfile {

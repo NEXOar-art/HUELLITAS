@@ -60,6 +60,7 @@ import {
   sanitizePhoneForWhatsApp,
 } from '../lib/utils';
 import {
+  CollarCode,
   CURATED_PHOTOS,
   FIELD_LIMITS,
   Pet,
@@ -106,6 +107,8 @@ export function OwnerDashboard({
   const [tab, setTab] = useState<OwnerTab>('pets');
   const [pets, setPets] = useState<Pet[]>([]);
   const [petPrivates, setPetPrivates] = useState<Record<string, PetPrivate>>({});
+  const [collarCodesMap, setCollarCodesMap] = useState<Record<string, CollarCode>>({});
+  const [collarCodesLoaded, setCollarCodesLoaded] = useState(false);
   const [sightings, setSightings] = useState<PrivateSighting[]>([]);
   const [chatThreads, setChatThreads] = useState<PrivateChatThread[]>([]);
   const [loadingPets, setLoadingPets] = useState(true);
@@ -256,6 +259,42 @@ export function OwnerDashboard({
       }
     }
     void loadPrivates();
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, uid, pets.length]);
+
+  // One-time load of owner's claimed collarCodes (tracks pre-established QR activation state)
+  useEffect(() => {
+    if (!authReady || !uid) {
+      setCollarCodesMap({});
+      setCollarCodesLoaded(false);
+      return;
+    }
+    let cancelled = false;
+    async function loadCollarCodes() {
+      try {
+        const q = query(
+          collection(db, 'collarCodes'),
+          where('ownerId', '==', uid),
+          limit(30)
+        );
+        const snap = await getDocs(q);
+        if (!cancelled) {
+          const map: Record<string, CollarCode> = {};
+          snap.docs.forEach((d) => {
+            const data = d.data() as CollarCode;
+            map[data.code] = data;
+          });
+          setCollarCodesMap(map);
+        }
+      } catch {
+        // Non-fatal fallback
+      } finally {
+        if (!cancelled) setCollarCodesLoaded(true);
+      }
+    }
+    void loadCollarCodes();
     return () => {
       cancelled = true;
     };
@@ -462,6 +501,8 @@ export function OwnerDashboard({
           ownerId: uid,
           status: 'used',
           claimedAt: serverTimestamp(),
+          qrActivated: true,
+          qrActivatedAt: serverTimestamp(),
         });
         if (payload.pendingPhotoDataUrl) {
           batch.set(doc(db, 'petPhotos', payload.petCode), {
@@ -516,9 +557,22 @@ export function OwnerDashboard({
             updatedAt: null,
           },
         }));
+        setCollarCodesMap((prev) => ({
+          ...prev,
+          [payload.petCode]: {
+            code: payload.petCode,
+            serial: getOfficialCodeSerial(payload.petCode),
+            petCode: payload.petCode,
+            ownerId: uid,
+            status: 'used',
+            claimedAt: null,
+            qrActivated: true,
+            qrActivatedAt: null,
+          },
+        }));
         setNfcPet(createdPet);
         onNotify(
-          `¡Listo! Código generado para el collar de ${payload.name}: ${payload.petCode}`,
+          `¡QR oficial activado para ${payload.name} (${payload.petCode})! Ya podés descargarlo para el collar.`,
           'success'
         );
       }
@@ -630,6 +684,59 @@ export function OwnerDashboard({
     }
   };
 
+  const handleActivateQr = async (pet: Pet) => {
+    if (!uid || !requireVerifiedEmail()) return;
+    if (pet.ownerId !== uid) {
+      onNotify('Solo el propietario de esta mascota puede activar su QR oficial.', 'warning');
+      return;
+    }
+    const serial = getOfficialCodeSerial(pet.petCode);
+    const codeRef = doc(db, 'collarCodes', pet.petCode);
+    try {
+      const existingSnap = await getDoc(codeRef);
+      if (existingSnap.exists()) {
+        await updateDoc(codeRef, {
+          qrActivated: true,
+          qrActivatedAt: serverTimestamp(),
+        });
+      } else {
+        await setDoc(codeRef, {
+          code: pet.petCode,
+          serial,
+          petCode: pet.petCode,
+          ownerId: uid,
+          status: 'used',
+          claimedAt: serverTimestamp(),
+          qrActivated: true,
+          qrActivatedAt: serverTimestamp(),
+        });
+      }
+      setCollarCodesMap((prev) => ({
+        ...prev,
+        [pet.petCode]: {
+          code: pet.petCode,
+          serial,
+          petCode: pet.petCode,
+          ownerId: uid,
+          status: 'used',
+          claimedAt: prev[pet.petCode]?.claimedAt ?? null,
+          qrActivated: true,
+          qrActivatedAt: null,
+        },
+      }));
+      onNotify(
+        `¡QR oficial de ${pet.name} activado! Ya podés descargar el sticker para el collar.`,
+        'success'
+      );
+    } catch (err) {
+      try {
+        handleFirestoreError(err, OperationType.WRITE, `collarCodes/${pet.petCode}`);
+      } catch {
+        onNotify('No pudimos activar el QR oficial. Revisá tu conexión.', 'warning');
+      }
+    }
+  };
+
   const handleIncrementNfcWrite = async (petCode: string) => {
     if (!requireVerifiedEmail()) return;
     const target = pets.find((p) => p.petCode === petCode);
@@ -669,6 +776,11 @@ export function OwnerDashboard({
       }
 
       setPetPrivates((prev) => {
+        const next = { ...prev };
+        delete next[code];
+        return next;
+      });
+      setCollarCodesMap((prev) => {
         const next = { ...prev };
         delete next[code];
         return next;
@@ -1240,7 +1352,12 @@ export function OwnerDashboard({
                         </p>
                         <div className="flex items-center justify-between gap-2 rounded-xl bg-[#FFFBF6] border border-[#F8EFE4] px-3 py-2">
                           <div>
-                            <p className="text-[10px] text-[#63564E]">Código para el collar</p>
+                            <p className="text-[10px] text-[#63564E] flex items-center gap-1.5">
+                              <span>Código para el collar</span>
+                              {collarCodesMap[pet.petCode]?.qrActivated && (
+                                <span className="text-[#14857C] font-semibold">· QR activo</span>
+                              )}
+                            </p>
                             <p className="font-mono text-sm font-semibold text-[#0E6E68] tracking-wide">
                               {pet.petCode}
                             </p>
@@ -1731,7 +1848,12 @@ export function OwnerDashboard({
 
       <NfcQrModal
         pet={nfcPet}
+        currentUserUid={user.uid}
+        emailVerified={emailVerified}
+        collarCodeRecord={nfcPet ? collarCodesMap[nfcPet.petCode] || null : null}
+        collarCodesLoaded={collarCodesLoaded}
         onClose={() => setNfcPet(null)}
+        onActivateQr={handleActivateQr}
         onNfcWritten={handleIncrementNfcWrite}
         onSimulateScan={onSimulateScan}
         onSimulateNfcEntry={onSimulateNfcEntry}

@@ -67,7 +67,7 @@
     },
     "CollarCode": {
       "title": "CollarCode",
-      "description": "Registro sin PII de los códigos alfanuméricos preestablecidos ya utilizados por mascotas.",
+      "description": "Registro sin PII de los códigos alfanuméricos preestablecidos ya utilizados por mascotas y el estado de activación de su QR.",
       "type": "object",
       "properties": {
         "code": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
@@ -75,7 +75,9 @@
         "petCode": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
         "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "status": { "type": "string", "enum": ["used"] },
-        "claimedAt": { "type": "string", "format": "date-time" }
+        "claimedAt": { "type": "string", "format": "date-time" },
+        "qrActivated": { "type": "boolean" },
+        "qrActivatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["code", "serial", "petCode", "ownerId", "status", "claimedAt"]
     },

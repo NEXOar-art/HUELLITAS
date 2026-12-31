@@ -96,23 +96,26 @@ export function OwnerChatInbox({
   );
 
   // Clear owner unread count whenever opening a thread with unread messages
+  const activeUnreadForOwner = activeThread?.unreadForOwner ?? 0;
   useEffect(() => {
-    if (!activeThread || !emailVerified) return;
-    if ((activeThread.unreadForOwner ?? 0) > 0) {
-      void updateDoc(doc(db, 'privateChats', activeThread.id), {
+    if (!selectedThreadId || !emailVerified) return;
+    if (activeUnreadForOwner > 0) {
+      void updateDoc(doc(db, 'privateChats', selectedThreadId), {
         unreadForOwner: 0,
       }).catch(() => {
         // Non-fatal read-receipt race
       });
     }
-  }, [activeThread, emailVerified]);
+  }, [selectedThreadId, activeUnreadForOwner, emailVerified]);
 
   // Live subscription to messages of the active thread
   useEffect(() => {
     if (!selectedThreadId) {
       setMessages([]);
+      setLoadingMsgs(false);
       return;
     }
+    setMessages([]);
     setLoadingMsgs(true);
     const q = query(
       collection(db, 'privateChats', selectedThreadId, 'messages'),
@@ -262,7 +265,7 @@ export function OwnerChatInbox({
       // Best-effort cleanup of messages and attached chatPhotos
       try {
         const msgSnap = await getDocs(
-          query(collection(db, 'privateChats', target.id, 'messages'), limit(60))
+          query(collection(db, 'privateChats', target.id, 'messages'), limit(200))
         );
         const batch = writeBatch(db);
         msgSnap.docs.forEach((d) => {

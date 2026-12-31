@@ -6,6 +6,31 @@ const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
 const MAX_DATA_URL_LENGTH = 195000;
 export const PET_PHOTO_DOC_PREFIX = 'huellitas-photo:';
 
+function enforceDataUrlLimit(sourceCanvas: HTMLCanvasElement, initialQuality: number): string {
+  let canvas = sourceCanvas;
+  let quality = initialQuality;
+  let result = canvas.toDataURL('image/jpeg', quality);
+
+  for (let attempt = 0; attempt < 6 && result.length > MAX_DATA_URL_LENGTH; attempt++) {
+    quality = Math.max(0.32, quality - 0.12);
+    if (attempt >= 2) {
+      const scaled = document.createElement('canvas');
+      scaled.width = Math.max(120, Math.round(canvas.width * 0.72));
+      scaled.height = Math.max(120, Math.round(canvas.height * 0.72));
+      const sCtx = scaled.getContext('2d');
+      if (sCtx) {
+        sCtx.fillStyle = '#FFFBF6';
+        sCtx.fillRect(0, 0, scaled.width, scaled.height);
+        sCtx.drawImage(canvas, 0, 0, scaled.width, scaled.height);
+        canvas = scaled;
+      }
+    }
+    result = canvas.toDataURL('image/jpeg', quality);
+  }
+
+  return result;
+}
+
 export async function compressImageToDataUrl(
   file: File,
   maxDimension = 480,
@@ -33,19 +58,7 @@ export async function compressImageToDataUrl(
         ctx.fillRect(0, 0, width, height);
         ctx.drawImage(img, 0, 0, width, height);
 
-        let result = canvas.toDataURL('image/jpeg', quality);
-        if (result.length > MAX_DATA_URL_LENGTH) {
-          result = canvas.toDataURL('image/jpeg', 0.52);
-        }
-        if (result.length > MAX_DATA_URL_LENGTH) {
-          const smallCanvas = document.createElement('canvas');
-          smallCanvas.width = Math.max(1, Math.round(width * 0.7));
-          smallCanvas.height = Math.max(1, Math.round(height * 0.7));
-          const sCtx = smallCanvas.getContext('2d');
-          sCtx?.drawImage(canvas, 0, 0, smallCanvas.width, smallCanvas.height);
-          result = smallCanvas.toDataURL('image/jpeg', 0.55);
-        }
-        resolve(result);
+        resolve(enforceDataUrlLimit(canvas, quality));
       };
       img.src = String(reader.result);
     };
@@ -181,16 +194,5 @@ export async function compressCanvasToJpegDataUrl(
   ctx.fillRect(0, 0, width, height);
   ctx.drawImage(sourceCanvas, 0, 0, width, height);
 
-  let result = canvas.toDataURL('image/jpeg', initialQuality);
-  if (result.length > MAX_DATA_URL_LENGTH) {
-    result = canvas.toDataURL('image/jpeg', 0.56);
-  }
-  if (result.length > MAX_DATA_URL_LENGTH) {
-    const small = document.createElement('canvas');
-    small.width = Math.max(1, Math.round(width * 0.7));
-    small.height = Math.max(1, Math.round(height * 0.7));
-    small.getContext('2d')?.drawImage(canvas, 0, 0, small.width, small.height);
-    result = small.toDataURL('image/jpeg', 0.52);
-  }
-  return result;
+  return enforceDataUrlLimit(canvas, initialQuality);
 }

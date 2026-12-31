@@ -74,6 +74,15 @@ function saveStoredThreadId(petCode: string, threadId: string): void {
   }
 }
 
+function removeStoredThreadId(petCode: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(`${STORAGE_PREFIX}${petCode}`);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 interface LocalDemoMsg extends PrivateChatMessage {
   localPhotoUrl?: string;
 }
@@ -129,19 +138,24 @@ export function PrivateFinderChat({
         const snap = await getDoc(doc(db, 'privateChats', threadId));
         if (cancelled) return;
         if (!snap.exists()) {
+          removeStoredThreadId(pet.petCode);
+          setThreadId('');
           setThreadExists(false);
           setThreadMeta(null);
           return;
         }
         const meta = snap.data() as PrivateChatThread;
         if (meta.petCode !== pet.petCode) {
+          removeStoredThreadId(pet.petCode);
+          setThreadId('');
           setThreadExists(false);
+          setThreadMeta(null);
           return;
         }
         setThreadExists(true);
         setThreadMeta(meta);
-        if (meta.finderName && !finderName) {
-          setFinderName(meta.finderName);
+        if (meta.finderName) {
+          setFinderName((prev) => prev || meta.finderName);
         }
 
         unsubThread = onSnapshot(
@@ -200,8 +214,7 @@ export function PrivateFinderChat({
       unsubThread?.();
       unsubMsgs?.();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [threadId, threadExists, pet.petCode, isDemo]);
+  }, [threadId, pet.petCode, isDemo]);
 
   // Auto-scroll smoothly when a new message arrives
   useEffect(() => {
@@ -343,10 +356,28 @@ export function PrivateFinderChat({
 
       await batch.commit();
 
+      const nextMeta: PrivateChatThread = {
+        id: activeThreadId,
+        threadId: activeThreadId,
+        petCode: pet.petCode,
+        petName: clampString(pet.name, FIELD_LIMITS.petName),
+        ownerId: pet.ownerId,
+        finderName: cleanFinderName || threadMeta?.finderName || '',
+        lastMessagePreview: preview,
+        lastSenderRole: 'finder',
+        hasLocation: Boolean(threadMeta?.hasLocation || hasLocation),
+        hasPhoto: Boolean(threadMeta?.hasPhoto || hasPhoto),
+        unreadForOwner: threadExists ? nextUnreadOwner : 1,
+        unreadForFinder: 0,
+        createdAt: threadMeta?.createdAt ?? Timestamp.now(),
+        updatedAt: Timestamp.now(),
+      };
+      setThreadMeta(nextMeta);
+
       if (!threadExists) {
         saveStoredThreadId(pet.petCode, activeThreadId);
-        setThreadId(activeThreadId);
         setThreadExists(true);
+        setThreadId(activeThreadId);
       }
 
       setText('');

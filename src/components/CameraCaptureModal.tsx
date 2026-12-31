@@ -26,6 +26,7 @@ export function CameraCaptureModal({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const sessionRef = useRef(0);
 
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [cameraError, setCameraError] = useState<string>('');
@@ -34,6 +35,7 @@ export function CameraCaptureModal({
   const [processing, setProcessing] = useState(false);
 
   const stopStream = useCallback(() => {
+    sessionRef.current += 1;
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
@@ -47,6 +49,7 @@ export function CameraCaptureModal({
   const startCamera = useCallback(
     async (mode: 'environment' | 'user') => {
       stopStream();
+      const mySession = sessionRef.current;
       setCameraError('');
       if (
         typeof navigator === 'undefined' ||
@@ -68,16 +71,24 @@ export function CameraCaptureModal({
           },
           audio: false,
         });
+        if (sessionRef.current !== mySession) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
         streamRef.current = stream;
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play();
-          setCameraReady(true);
+          if (sessionRef.current === mySession) {
+            setCameraReady(true);
+          }
         }
       } catch {
-        setCameraError(
-          'No pudimos acceder a la cámara. Permití el uso o subí una foto con el botón de abajo.'
-        );
+        if (sessionRef.current === mySession) {
+          setCameraError(
+            'No pudimos acceder a la cámara. Permití el uso o subí una foto con el botón de abajo.'
+          );
+        }
       }
     },
     [stopStream]
@@ -218,7 +229,6 @@ export function CameraCaptureModal({
                 ref={fileInputRef}
                 type="file"
                 accept="image/*"
-                capture="environment"
                 onChange={handleFileChange}
                 className="hidden"
               />

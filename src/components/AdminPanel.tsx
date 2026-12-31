@@ -109,6 +109,7 @@ export function AdminPanel({ user, onOpenAuth, onNotify }: AdminPanelProps) {
         serial: entry.serial,
         code: entry.code,
         used: Boolean(claim),
+        qrActivated: Boolean(claim?.qrActivated),
         petCode: claim?.petCode,
       };
     });
@@ -411,7 +412,11 @@ export function AdminPanel({ user, onOpenAuth, onNotify }: AdminPanelProps) {
                       )}
                     </td>
                     <td className="py-3 px-5 text-xs text-[#63564E]">
-                      {entry.used ? 'Asignado (datos privados)' : 'Libre'}
+                      {entry.used
+                        ? entry.qrActivated
+                          ? 'QR activado (descarga solo dueño)'
+                          : 'Asignado (QR pendiente)'
+                        : 'Libre (QR preestablecido)'}
                     </td>
                     <td className="py-3 px-5 text-right">
                       <button

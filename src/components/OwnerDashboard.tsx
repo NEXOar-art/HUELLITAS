@@ -31,6 +31,7 @@ import {
   Plus,
   QrCode,
   ShieldCheck,
+  Stethoscope,
   Trash2,
 } from 'lucide-react';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
@@ -61,6 +62,7 @@ import {
 } from '../lib/utils';
 import {
   CollarCode,
+  CommunityEvent,
   CURATED_PHOTOS,
   FIELD_LIMITS,
   Pet,
@@ -73,7 +75,9 @@ import {
   SPECIES_LABELS,
   UserProfile,
 } from '../types';
+import { CommunityAlertsMap } from './CommunityAlertsMap';
 import { HuellitasMap, MapMarkerItem } from './HuellitasMap';
+import { MedicalHistoryPanel } from './MedicalHistoryPanel';
 import { MembershipCard } from './MembershipCard';
 import { NfcQrModal } from './NfcQrModal';
 import { OwnerChatInbox } from './OwnerChatInbox';
@@ -86,6 +90,11 @@ interface OwnerDashboardProps {
   user: User | null;
   authReady: boolean;
   emailVerified?: boolean;
+  isAdmin?: boolean;
+  lostAlerts: Pet[];
+  loadingLostAlerts: boolean;
+  communityEvents: CommunityEvent[];
+  loadingCommunityEvents: boolean;
   onOpenAuth: () => void;
   onRefreshUser: () => Promise<void>;
   onSimulateScan: (petCode: string, source?: 'nfc' | 'qr') => void;
@@ -93,12 +102,17 @@ interface OwnerDashboardProps {
   onNotify: (msg: string, tone?: 'success' | 'info' | 'warning') => void;
 }
 
-type OwnerTab = 'pets' | 'sightings' | 'chats' | 'profile';
+type OwnerTab = 'pets' | 'medical' | 'sightings' | 'community' | 'chats' | 'profile';
 
 export function OwnerDashboard({
   user,
   authReady,
   emailVerified: emailVerifiedProp,
+  isAdmin = false,
+  lostAlerts,
+  loadingLostAlerts,
+  communityEvents,
+  loadingCommunityEvents,
   onOpenAuth,
   onRefreshUser,
   onSimulateScan,
@@ -106,6 +120,7 @@ export function OwnerDashboard({
   onNotify,
 }: OwnerDashboardProps) {
   const [tab, setTab] = useState<OwnerTab>('pets');
+  const [medicalPetCode, setMedicalPetCode] = useState<string | null>(null);
   const [pets, setPets] = useState<Pet[]>([]);
   const [petPrivates, setPetPrivates] = useState<Record<string, PetPrivate>>({});
   const [collarCodesMap, setCollarCodesMap] = useState<Record<string, CollarCode>>({});
@@ -764,7 +779,7 @@ export function OwnerDashboard({
       }
       await batch.commit();
 
-      // Release collar code and stored photo (best-effort for compatibility with older docs)
+      // Release collar code, stored photo, and private medical history (best-effort)
       try {
         await deleteDoc(doc(db, 'collarCodes', code));
       } catch {
@@ -774,6 +789,22 @@ export function OwnerDashboard({
         await deleteDoc(doc(db, 'petPhotos', code));
       } catch {
         // Record may not have a custom uploaded photo in petPhotos
+      }
+      try {
+        const medSnap = await getDocs(
+          query(
+            collection(db, 'pets', code, 'medicalRecords'),
+            where('ownerId', '==', uid),
+            limit(100)
+          )
+        );
+        if (!medSnap.empty) {
+          const medBatch = writeBatch(db);
+          medSnap.docs.forEach((d) => medBatch.delete(d.ref));
+          await medBatch.commit();
+        }
+      } catch {
+        // Best-effort cleanup
       }
 
       setPetPrivates((prev) => {
@@ -1229,13 +1260,21 @@ export function OwnerDashboard({
       </div>
 
       {/* Owner Tabs */}
-      <div className="flex items-center gap-1 p-1 rounded-2xl bg-[#F8EFE4] border border-[#E8D9C8] w-full sm:w-fit mb-8 overflow-x-auto">
+      <div className="no-print flex items-center gap-1 p-1 rounded-2xl bg-[#F8EFE4] border border-[#E8D9C8] w-full sm:w-fit mb-8 overflow-x-auto">
         {(
           [
             { id: 'pets', label: 'Mis mascotas' },
+            { id: 'medical', label: 'Historial médico' },
             {
               id: 'sightings',
               label: unreadCount > 0 ? `Mapa y avisos (${unreadCount})` : 'Mapa y avisos',
+            },
+            {
+              id: 'community',
+              label:
+                lostAlerts.length + communityEvents.length > 0
+                  ? `Red alertas (${lostAlerts.length + communityEvents.length})`
+                  : 'Red alertas',
             },
             {
               id: 'chats',
@@ -1436,6 +1475,18 @@ export function OwnerDashboard({
                             <span>Ver ficha</span>
                           </button>
                         </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMedicalPetCode(pet.petCode);
+                            setTab('medical');
+                          }}
+                          className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#FFFBF6] border border-[#0E6E68]/30 text-[#0E6E68] text-xs font-semibold hover:bg-[#E0F4F1]/60 transition-colors cursor-pointer"
+                        >
+                          <Stethoscope className="w-3.5 h-3.5 text-[#D44A3A]" />
+                          <span>Historial médico de {pet.name}</span>
+                        </button>
 
                         <div className="flex items-center justify-between pt-3 border-t border-[#F8EFE4] text-xs">
                           <button
@@ -1726,6 +1777,55 @@ export function OwnerDashboard({
                 </ul>
               )}
             </div>
+          </motion.div>
+        )}
+
+        {tab === 'medical' && (
+          <motion.div
+            key="owner-medical"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.22 }}
+          >
+            <MedicalHistoryPanel
+              uid={user.uid}
+              emailVerified={emailVerified}
+              pets={pets}
+              petPrivates={petPrivates}
+              selectedPetCode={medicalPetCode}
+              onSelectPetCode={setMedicalPetCode}
+              onRegisterPet={() => {
+                setEditingPet(null);
+                setFormOpen(true);
+              }}
+              onNotify={onNotify}
+            />
+          </motion.div>
+        )}
+
+        {tab === 'community' && (
+          <motion.div
+            key="owner-community"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.22 }}
+          >
+            <CommunityAlertsMap
+              lostPets={lostAlerts}
+              loading={loadingLostAlerts}
+              communityEvents={communityEvents}
+              loadingEvents={loadingCommunityEvents}
+              isSignedIn={Boolean(user)}
+              emailVerified={emailVerified}
+              currentUserUid={user.uid}
+              currentUserName={displayName || user.displayName || ''}
+              isAdmin={isAdmin}
+              onOpenPetCard={(code) => onSimulateScan(code, 'qr')}
+              onNotify={onNotify}
+              compact
+            />
           </motion.div>
         )}
 

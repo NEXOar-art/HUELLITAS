@@ -177,6 +177,37 @@ export async function resolveChatPhotoUrl(photoId: string): Promise<string> {
   return '';
 }
 
+const communityPhotoCache = new Map<string, string>();
+
+export function cacheCommunityPhoto(photoId: string, dataUrl: string): void {
+  if (photoId && dataUrl) {
+    communityPhotoCache.set(photoId, dataUrl);
+  }
+}
+
+export function getCachedCommunityPhoto(photoId: string): string {
+  return communityPhotoCache.get(photoId) || '';
+}
+
+export async function resolveCommunityPhotoUrl(photoId: string): Promise<string> {
+  if (!photoId) return '';
+  const cached = communityPhotoCache.get(photoId);
+  if (cached) return cached;
+  try {
+    const snap = await getDoc(doc(db, 'communityEventPhotos', photoId));
+    if (snap.exists()) {
+      const dataUrl = String((snap.data() as { dataUrl?: string }).dataUrl || '');
+      if (dataUrl) {
+        communityPhotoCache.set(photoId, dataUrl);
+        return dataUrl;
+      }
+    }
+  } catch {
+    // Graceful empty fallback if offline
+  }
+  return '';
+}
+
 export async function compressCanvasToJpegDataUrl(
   sourceCanvas: HTMLCanvasElement,
   maxDimension = 640,

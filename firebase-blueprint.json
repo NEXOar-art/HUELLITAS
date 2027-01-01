@@ -208,6 +208,79 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["photoId", "threadId", "petCode", "ownerId", "dataUrl", "createdAt"]
+    },
+    "MedicalRecord": {
+      "title": "MedicalRecord",
+      "description": "Registro del historial médico privado de una mascota (perro, gato u otra) exclusivo para su propietario con cuenta.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "petCode": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "petName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "petSpecies": { "type": "string", "enum": ["perro", "gato", "otro"] },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["consulta", "vacunacion", "desparasitacion", "cirugia", "estudio", "urgencia", "control", "medicacion", "estetica", "otro"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "visitDate": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "visitTime": { "type": "string", "pattern": "^[0-9]{2}:[0-9]{2}$" },
+        "vetClinic": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "professionalName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "professionalLicense": { "type": "string", "maxLength": 40 },
+        "diagnosis": { "type": "string", "maxLength": 500 },
+        "treatment": { "type": "string", "maxLength": 500 },
+        "weightKg": { "type": "number" },
+        "nextVisitDate": { "type": "string", "pattern": "^$|^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "costArs": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "petCode", "petName", "petSpecies", "ownerId", "category", "title",
+        "visitDate", "visitTime", "vetClinic", "professionalName", "professionalLicense",
+        "diagnosis", "treatment", "weightKg", "nextVisitDate", "costArs", "notes",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "CommunityEvent": {
+      "title": "CommunityEvent",
+      "description": "Evento público de avistamiento rápido (Perro Perdido / Gato Perdido) visible en el mapa comunitario para todos los usuarios.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 20, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eventType": { "type": "string", "enum": ["perro_perdido", "gato_perdido"] },
+        "species": { "type": "string", "enum": ["perro", "gato"] },
+        "label": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "accuracyMeters": { "type": "number" },
+        "addressLabel": { "type": "string", "maxLength": 200 },
+        "note": { "type": "string", "maxLength": 240 },
+        "hasPhoto": { "type": "boolean" },
+        "photoId": { "type": "string", "maxLength": 128 },
+        "reporterUid": { "type": "string", "maxLength": 128 },
+        "reporterName": { "type": "string", "maxLength": 60 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "eventType", "species", "label", "lat", "lng", "accuracyMeters",
+        "addressLabel", "note", "hasPhoto", "photoId", "reporterUid",
+        "reporterName", "active", "createdAt"
+      ]
+    },
+    "CommunityEventPhoto": {
+      "title": "CommunityEventPhoto",
+      "description": "Fotografía comprimida de un avistamiento rápido en el mapa comunitario.",
+      "type": "object",
+      "properties": {
+        "photoId": { "type": "string", "minLength": 20, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eventId": { "type": "string", "minLength": 20, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dataUrl": { "type": "string", "maxLength": 200000 },
+        "reporterUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["photoId", "eventId", "dataUrl", "reporterUid", "createdAt"]
     }
   },
   "firestore": {
@@ -217,9 +290,12 @@
     "/collarCodes/{code}": { "schema": { "$ref": "#/entities/CollarCode" }, "description": "Códigos de collar asignados (sin PII)." },
     "/petPrivate/{petCode}": { "schema": { "$ref": "#/entities/PetPrivate" }, "description": "Datos privados del hogar." },
     "/pets/{petCode}/publicSightings/{sightingId}": { "schema": { "$ref": "#/entities/PublicSighting" }, "description": "Avistamientos públicos aproximados activos." },
+    "/pets/{petCode}/medicalRecords/{recordId}": { "schema": { "$ref": "#/entities/MedicalRecord" }, "description": "Historial médico privado de la mascota exclusivo para su propietario." },
     "/privateSightings/{sightingId}": { "schema": { "$ref": "#/entities/PrivateSighting" }, "description": "Avistamientos privados exactos del propietario." },
     "/privateChats/{threadId}": { "schema": { "$ref": "#/entities/PrivateChatThread" }, "description": "Hilos privados de conversación entre quien encontró la mascota y el propietario." },
     "/privateChats/{threadId}/messages/{messageId}": { "schema": { "$ref": "#/entities/PrivateChatMessage" }, "description": "Mensajes en tiempo real del chat privado con foto y ubicación." },
-    "/chatPhotos/{photoId}": { "schema": { "$ref": "#/entities/ChatPhoto" }, "description": "Fotografías comprimidas adjuntas a mensajes del chat privado." }
+    "/chatPhotos/{photoId}": { "schema": { "$ref": "#/entities/ChatPhoto" }, "description": "Fotografías comprimidas adjuntas a mensajes del chat privado." },
+    "/communityEvents/{eventId}": { "schema": { "$ref": "#/entities/CommunityEvent" }, "description": "Eventos rápidos públicos (Perro Perdido / Gato Perdido) en el mapa comunitario." },
+    "/communityEventPhotos/{photoId}": { "schema": { "$ref": "#/entities/CommunityEventPhoto" }, "description": "Fotografías comprimidas de avistamientos del mapa comunitario." }
   }
 }

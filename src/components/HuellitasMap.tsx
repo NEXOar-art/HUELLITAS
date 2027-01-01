@@ -1,5 +1,5 @@
 import L from 'leaflet';
-import { Crosshair, Maximize2, Minus, Plus } from 'lucide-react';
+import { Crosshair, Loader2, LocateFixed, Maximize2, Minus, Plus } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PetSpecies, SPECIES_LABELS } from '../types';
 
@@ -18,6 +18,17 @@ export interface MapMarkerItem {
   accuracyMeters?: number;
   /** Shows a live blinking radar beacon when the finder GPS is connected */
   pulsing?: boolean;
+  /** Optional safe image URL (data URL or https) displayed on the pin and popup */
+  photoUrl?: string;
+  /** Renders a public community sighting pin with photo right on the map */
+  isCommunityEvent?: boolean;
+}
+
+export interface DeviceLocationPin {
+  lat: number;
+  lng: number;
+  accuracyMeters: number;
+  addressLabel?: string;
 }
 
 interface HuellitasMapProps {
@@ -29,6 +40,13 @@ interface HuellitasMapProps {
   onSelectMarker?: (id: string) => void;
   selectedId?: string | null;
   heightClass?: string;
+  /** Shows a compact "Mi ubicación" button in the map controls */
+  onLocateDevice?: () => void;
+  locatingDevice?: boolean;
+  /** Renders the user's current device position on the map */
+  deviceLocation?: DeviceLocationPin | null;
+  /** One-shot fly-to target (increment seq to re-center on repeat taps) */
+  focusCoords?: { lat: number; lng: number; zoom?: number; seq: number } | null;
 }
 
 function escapeHtml(text: string): string {
@@ -37,6 +55,15 @@ function escapeHtml(text: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+function isSafeImageUrl(url?: string): url is string {
+  if (!url) return false;
+  const trimmed = url.trim();
+  if (/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(trimmed)) {
+    return true;
+  }
+  return /^https:\/\//i.test(trimmed);
 }
 
 function getSpeciesSvg(species: PetSpecies, accentColor: string, size = 20): string {
@@ -137,6 +164,53 @@ function createPublicBeaconIcon(species?: PetSpecies, pulsing = true): L.DivIcon
   });
 }
 
+function createCommunityPhotoIcon(
+  photoUrl: string | undefined,
+  species: PetSpecies | undefined,
+  selected: boolean
+): L.DivIcon {
+  const accent = species === 'gato' ? '#D97706' : '#D44A3A';
+  const safePhoto = isSafeImageUrl(photoUrl) ? photoUrl : null;
+  const size = selected ? 52 : 46;
+  const wrap = 58;
+  const shadow = selected
+    ? 'box-shadow:0 0 0 5px rgba(244,107,92,0.3),0 8px 18px rgba(38,32,29,0.28);transform:scale(1.06);'
+    : 'box-shadow:0 4px 14px rgba(38,32,29,0.3);';
+
+  const coreInner = safePhoto
+    ? `<img src="${escapeHtml(safePhoto)}" alt="Foto de avistamiento" style="width:100%;height:100%;object-fit:cover;border-radius:9999px;display:block;" />`
+    : getSpeciesSvg(species || 'otro', accent, 24);
+
+  const badgeIcon = species
+    ? getSpeciesSvg(species, accent, 12)
+    : '';
+
+  const speciesBadge = species
+    ? `<span style="position:absolute;right:0;bottom:0;z-index:3;width:20px;height:20px;border-radius:9999px;background:${accent};border:2px solid #FFFBF6;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,0.22);">${badgeIcon}</span>`
+    : '';
+
+  return L.divIcon({
+    className: 'huellitas-pin',
+    html: `<div class="huellitas-gps-pulse-wrap" style="width:${wrap}px;height:${wrap}px;position:relative;"><span class="huellitas-gps-ring"></span><div style="position:relative;z-index:2;width:${size}px;height:${size}px;border-radius:9999px;background:${safePhoto ? '#FFFBF6' : accent};border:3px solid ${safePhoto ? '#FFFBF6' : '#FFFBF6'};outline:2px solid ${accent};overflow:hidden;display:flex;align-items:center;justify-content:center;transition:transform 0.2s ease;${shadow}">${coreInner}</div>${speciesBadge}</div>`,
+    iconSize: [wrap, wrap],
+    iconAnchor: [wrap / 2, wrap / 2],
+    popupAnchor: [0, -(size / 2) - 4],
+  });
+}
+
+function createDeviceLocationIcon(): L.DivIcon {
+  return L.divIcon({
+    className: 'huellitas-pin',
+    html: `<div style="position:relative;width:30px;height:30px;display:flex;align-items:center;justify-content:center;">
+      <span class="animate-ping" style="position:absolute;inset:2px;border-radius:9999px;background:rgba(37,99,235,0.4);"></span>
+      <span style="position:relative;z-index:2;width:14px;height:14px;border-radius:9999px;background:#2563EB;border:2.5px solid #FFFFFF;box-shadow:0 2px 8px rgba(37,99,235,0.45);"></span>
+    </div>`,
+    iconSize: [30, 30],
+    iconAnchor: [15, 15],
+    popupAnchor: [0, -14],
+  });
+}
+
 export function HuellitasMap({
   center,
   zoom = 14,
@@ -146,6 +220,10 @@ export function HuellitasMap({
   onSelectMarker,
   selectedId,
   heightClass = 'h-72',
+  onLocateDevice,
+  locatingDevice = false,
+  deviceLocation = null,
+  focusCoords = null,
 }: HuellitasMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -279,7 +357,49 @@ export function HuellitasMap({
       const latlng: L.LatLngExpression = [m.lat, m.lng];
       boundsPoints.push(latlng);
 
-      if (m.kind === 'approx' || mode === 'public') {
+      if (m.isCommunityEvent) {
+        // Public 1-click community sighting: show circular photo pin right on the map
+        const isSelected = selectedId === m.id;
+        const accent = m.species === 'gato' ? '#D97706' : '#D44A3A';
+        const circle = L.circle(latlng, {
+          radius: 140,
+          color: accent,
+          weight: isSelected ? 2 : 1.5,
+          opacity: isSelected ? 0.8 : 0.55,
+          fillColor: accent,
+          fillOpacity: isSelected ? 0.18 : 0.12,
+        });
+        const safePhoto = isSafeImageUrl(m.photoUrl) ? m.photoUrl : null;
+        const photoHtml = safePhoto
+          ? `<div style="width:100%;max-width:210px;height:132px;border-radius:10px;overflow:hidden;margin-bottom:7px;background:#F8EFE4;border:1px solid #E8D9C8;"><img src="${escapeHtml(safePhoto)}" alt="${escapeHtml(m.label)}" style="width:100%;height:100%;object-fit:cover;display:block;" /></div>`
+          : '';
+        const addressHtml = m.address
+          ? `<div style="color:#26201D;font-size:11px;font-weight:500;margin-top:3px;line-height:1.35;">${escapeHtml(m.address)}</div>`
+          : '';
+        const popupHtml = `
+          <div style="font-family:'Plus Jakarta Sans',sans-serif;min-width:175px;max-width:220px;">
+            ${photoHtml}
+            <strong style="color:${accent};font-size:13px;">${escapeHtml(m.label)}</strong>
+            ${addressHtml}
+            ${m.sublabel ? `<div style="color:#63564E;font-size:11px;margin-top:3px;line-height:1.35;">${escapeHtml(m.sublabel)}</div>` : ''}
+            <div style="color:#0E6E68;font-size:10px;font-weight:600;margin-top:5px;">
+              Reporte comunitario · Visible para todos
+            </div>
+          </div>
+        `;
+        circle.bindPopup(popupHtml);
+        circle.on('click', () => onSelectMarker?.(m.id));
+        circle.addTo(layer);
+
+        const pin = L.marker(latlng, {
+          icon: createCommunityPhotoIcon(m.photoUrl, m.species, isSelected),
+          zIndexOffset: isSelected ? 1100 : 600,
+        });
+        pin.bindPopup(popupHtml);
+        pin.on('click', () => onSelectMarker?.(m.id));
+        pin.addTo(layer);
+        leafletMarkersRef.current.set(m.id, pin);
+      } else if (m.kind === 'approx' || mode === 'public') {
         // Public mode: ONLY approximate zone circles — never exact GPS pins
         const circle = L.circle(latlng, {
           radius: 360,
@@ -291,8 +411,13 @@ export function HuellitasMap({
           dashArray: m.pulsing ? undefined : '5 5',
         });
         const speciesText = m.species ? `${SPECIES_LABELS[m.species]} · ` : '';
+        const safePhoto = isSafeImageUrl(m.photoUrl) ? m.photoUrl : null;
+        const photoHtml = safePhoto
+          ? `<div style="width:100%;max-width:190px;height:110px;border-radius:10px;overflow:hidden;margin-bottom:6px;background:#F8EFE4;"><img src="${escapeHtml(safePhoto)}" alt="${escapeHtml(m.label)}" style="width:100%;height:100%;object-fit:cover;display:block;" /></div>`
+          : '';
         const popupHtml = `
           <div style="font-family:'Plus Jakarta Sans',sans-serif;min-width:160px;">
+            ${photoHtml}
             <strong style="color:#0E6E68;font-size:13px;">${escapeHtml(m.label)}</strong>
             ${m.sublabel ? `<div style="color:#63564E;font-size:11px;margin-top:3px;">${escapeHtml(m.sublabel)}</div>` : ''}
             <div style="color:#14857C;font-size:10px;margin-top:5px;">
@@ -361,8 +486,13 @@ export function HuellitasMap({
         const addressHtml = m.address
           ? `<div style="color:#26201D;font-size:11px;font-weight:500;margin-top:4px;line-height:1.35;">${escapeHtml(m.address)}</div>`
           : '';
+        const safePrivPhoto = isSafeImageUrl(m.photoUrl) ? m.photoUrl : null;
+        const privPhotoHtml = safePrivPhoto
+          ? `<div style="width:100%;max-width:200px;height:120px;border-radius:10px;overflow:hidden;margin-bottom:6px;background:#F8EFE4;"><img src="${escapeHtml(safePrivPhoto)}" alt="${escapeHtml(m.label)}" style="width:100%;height:100%;object-fit:cover;display:block;" /></div>`
+          : '';
         const popupHtml = `
           <div style="font-family:'Plus Jakarta Sans',sans-serif;min-width:190px;">
+            ${privPhotoHtml}
             <strong style="color:#0E6E68;font-size:13px;">${escapeHtml(m.label)}</strong>
             ${m.pulsing ? `<div style="color:#D44A3A;font-size:10px;font-weight:600;margin-top:2px;">${escapeHtml(speciesTag)}GPS conectado en el mapa${escapeHtml(precisionText)}</div>` : ''}
             ${addressHtml}
@@ -388,6 +518,42 @@ export function HuellitasMap({
       }).addTo(layer);
     }
 
+    // Optional live device location marker (distinct blue dot + accuracy halo)
+    if (
+      deviceLocation &&
+      Number.isFinite(deviceLocation.lat) &&
+      Number.isFinite(deviceLocation.lng)
+    ) {
+      const devLatLng: L.LatLngExpression = [deviceLocation.lat, deviceLocation.lng];
+      if (deviceLocation.accuracyMeters > 0) {
+        L.circle(devLatLng, {
+          radius: Math.min(250, Math.max(8, deviceLocation.accuracyMeters)),
+          color: '#2563EB',
+          weight: 1.5,
+          opacity: 0.55,
+          fillColor: '#3B82F6',
+          fillOpacity: 0.14,
+        }).addTo(layer);
+      }
+      const addrLine = deviceLocation.addressLabel
+        ? `<div style="color:#26201D;font-size:11px;margin-top:3px;line-height:1.35;">${escapeHtml(deviceLocation.addressLabel)}</div>`
+        : '';
+      const devMarker = L.marker(devLatLng, {
+        icon: createDeviceLocationIcon(),
+        zIndexOffset: 1200,
+      });
+      devMarker.bindPopup(`
+        <div style="font-family:'Plus Jakarta Sans',sans-serif;min-width:165px;">
+          <strong style="color:#1D4ED8;font-size:12px;">Tu ubicación actual</strong>
+          ${addrLine}
+          <div style="color:#63564E;font-size:10px;font-family:'IBM Plex Mono',monospace;margin-top:4px;">
+            Precisión aprox. ±${Math.round(deviceLocation.accuracyMeters)} m
+          </div>
+        </div>
+      `);
+      devMarker.addTo(layer);
+    }
+
     // Fit bounds on first load or when markers count changes; keep user zoom otherwise
     const countChanged = markers.length !== prevMarkerCountRef.current;
     prevMarkerCountRef.current = markers.length;
@@ -399,11 +565,22 @@ export function HuellitasMap({
       } else if (boundsPoints.length > 1) {
         const bounds = L.latLngBounds(boundsPoints);
         map.fitBounds(bounds, { padding: [44, 44], maxZoom: 16, animate: true });
+      } else if (deviceLocation) {
+        map.setView([deviceLocation.lat, deviceLocation.lng], Math.max(zoom, 15), { animate: true });
       } else {
         map.setView([center.lat, center.lng], zoom, { animate: true });
       }
     }
-  }, [markers, center.lat, center.lng, zoom, mode, selectedId, onSelectMarker]);
+  }, [markers, center.lat, center.lng, zoom, mode, selectedId, onSelectMarker, deviceLocation]);
+
+  // Smoothly fly to explicitly requested device location or coordinates
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !focusCoords) return;
+    map.flyTo([focusCoords.lat, focusCoords.lng], focusCoords.zoom ?? 17, {
+      duration: 0.75,
+    });
+  }, [focusCoords]);
 
   // Smoothly fly to selected sighting when owner/finder picks an item
   useEffect(() => {
@@ -456,6 +633,27 @@ export function HuellitasMap({
             <Minus className="w-4 h-4" />
           </button>
         </div>
+
+        {onLocateDevice && (
+          <button
+            type="button"
+            onClick={onLocateDevice}
+            disabled={locatingDevice}
+            title="Centrar en mi ubicación actual"
+            aria-label="Centrar en mi ubicación actual"
+            className={`w-9 h-9 rounded-xl border shadow-sm flex items-center justify-center transition-colors cursor-pointer disabled:opacity-70 ${
+              deviceLocation
+                ? 'bg-[#2563EB] border-[#1D4ED8] text-white hover:bg-[#1D4ED8]'
+                : 'bg-white/95 backdrop-blur-xs border-[#E8D9C8] text-[#0E6E68] hover:bg-[#E0F4F1]'
+            }`}
+          >
+            {locatingDevice ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <LocateFixed className="w-4 h-4" />
+            )}
+          </button>
+        )}
 
         {mode !== 'picker' && markers.length > 0 && (
           <button

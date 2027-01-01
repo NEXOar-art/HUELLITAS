@@ -140,6 +140,61 @@ export interface PrivateChatMessage {
   createdAt?: Timestamp | null;
 }
 
+export type MedicalCategory =
+  | 'consulta'
+  | 'vacunacion'
+  | 'desparasitacion'
+  | 'cirugia'
+  | 'estudio'
+  | 'urgencia'
+  | 'control'
+  | 'medicacion'
+  | 'estetica'
+  | 'otro';
+
+export interface MedicalRecord {
+  id: string;
+  petCode: string;
+  petName: string;
+  petSpecies: PetSpecies;
+  ownerId: string;
+  category: MedicalCategory;
+  title: string;
+  visitDate: string; // YYYY-MM-DD
+  visitTime: string; // HH:mm
+  vetClinic: string;
+  professionalName: string;
+  professionalLicense: string;
+  diagnosis: string;
+  treatment: string;
+  weightKg: number;
+  nextVisitDate: string; // '' or YYYY-MM-DD
+  costArs: number;
+  notes: string;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export type CommunityEventType = 'perro_perdido' | 'gato_perdido';
+
+export interface CommunityEvent {
+  id: string;
+  eventType: CommunityEventType;
+  species: 'perro' | 'gato';
+  label: string;
+  lat: number;
+  lng: number;
+  accuracyMeters: number;
+  addressLabel: string;
+  note: string;
+  hasPhoto: boolean;
+  photoId: string;
+  reporterUid: string;
+  reporterName: string;
+  active: boolean;
+  createdAt?: Timestamp | null;
+}
+
 // Validation limits synced verbatim with firebase-blueprint.json & firestore.rules
 export const FIELD_LIMITS = {
   displayName: 80,
@@ -173,7 +228,58 @@ export const FIELD_LIMITS = {
   chatPreview: 180,
   addressLabel: 200,
   chatPhotoDataUrl: 200000,
+  medTitle: 120,
+  medVetClinic: 120,
+  medProfessionalName: 100,
+  medProfessionalLicense: 40,
+  medDiagnosis: 500,
+  medTreatment: 500,
+  medNotes: 600,
+  communityEventLabel: 40,
+  communityEventNote: 240,
+  communityReporterName: 60,
 } as const;
+
+export const MEDICAL_DATE_REGEX = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+export const MEDICAL_TIME_REGEX = /^[0-9]{2}:[0-9]{2}$/;
+
+export const MEDICAL_CATEGORY_LABELS: Record<MedicalCategory, string> = {
+  consulta: 'Consulta clínica',
+  vacunacion: 'Vacunación',
+  desparasitacion: 'Desparasitación',
+  cirugia: 'Cirugía / Intervención',
+  estudio: 'Estudio / Análisis',
+  urgencia: 'Urgencia',
+  control: 'Control preventivo',
+  medicacion: 'Medicación',
+  estetica: 'Baño / Estética',
+  otro: 'Otro',
+};
+
+export const MEDICAL_QUICK_PRESETS: Record<
+  PetSpecies,
+  Array<{ category: MedicalCategory; title: string; treatmentHint: string }>
+> = {
+  perro: [
+    { category: 'vacunacion', title: 'Vacuna Séxtuple / Quíntuple', treatmentHint: 'Refuerzo anual según libreta sanitaria.' },
+    { category: 'vacunacion', title: 'Vacuna Antirrábica', treatmentHint: 'Dosis anual obligatoria.' },
+    { category: 'desparasitacion', title: 'Desparasitación interna y externa', treatmentHint: 'Comprimido antiparasitario + pipeta/collar.' },
+    { category: 'control', title: 'Control clínico general', treatmentHint: 'Peso, auscultación, dientes y control de oídos.' },
+    { category: 'estudio', title: 'Análisis de sangre completo', treatmentHint: 'Hemograma y perfil bioquímico de control.' },
+  ],
+  gato: [
+    { category: 'vacunacion', title: 'Vacuna Triple Felina', treatmentHint: 'Refuerzo anual (rinotraqueitis, calicivirus, panleucopenia).' },
+    { category: 'vacunacion', title: 'Vacuna Antirrábica', treatmentHint: 'Dosis anual obligatoria.' },
+    { category: 'vacunacion', title: 'Vacuna Leucemia Felina (FeLV)', treatmentHint: 'Test previo y aplicación según criterio veterinario.' },
+    { category: 'desparasitacion', title: 'Desparasitación interna y pipeta', treatmentHint: 'Antiparasitario apto para felinos según peso.' },
+    { category: 'control', title: 'Control renal y clínico', treatmentHint: 'Peso, hidratación, encías y evaluación urinaria.' },
+  ],
+  otro: [
+    { category: 'consulta', title: 'Consulta general', treatmentHint: 'Evaluación clínica y recomendaciones.' },
+    { category: 'control', title: 'Control de peso y nutrición', treatmentHint: 'Ajuste de dieta y cuidados diarios.' },
+    { category: 'desparasitacion', title: 'Desparasitación preventiva', treatmentHint: 'Tratamiento acorde a la especie.' },
+  ],
+};
 
 export const PET_CODE_REGEX = /^[A-Z0-9-]+$/;
 

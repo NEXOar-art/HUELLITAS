@@ -4,6 +4,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
   ArrowRight,
+  BellRing,
   BookOpen,
   Download,
   ExternalLink,
@@ -17,7 +18,8 @@ import {
   SmartphoneNfc,
   Sparkles,
 } from 'lucide-react';
-import { AppView } from '../types';
+import { AppView, CommunityEvent, Pet } from '../types';
+import { CommunityAlertsMap } from './CommunityAlertsMap';
 import { Huellitas3DScene } from './Huellitas3DScene';
 import { AmbientPawTrail, PawMark } from './PawMark';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -27,20 +29,40 @@ gsap.registerPlugin(ScrollTrigger);
 
 interface LandingViewProps {
   isSignedIn: boolean;
+  emailVerified?: boolean;
+  currentUserUid?: string;
+  currentUserName?: string;
+  isAdmin?: boolean;
+  lostAlerts: Pet[];
+  loadingLostAlerts: boolean;
+  communityEvents: CommunityEvent[];
+  loadingCommunityEvents: boolean;
+  onOpenPetCard: (petCode: string) => void;
   onEnterOwner: () => void;
   onEnterFinder: () => void;
   onOpenAuth: () => void;
   onOpenShare: () => void;
   onNavigate: (view: AppView) => void;
+  onNotify: (msg: string, tone?: 'success' | 'info' | 'warning') => void;
 }
 
 export function LandingView({
   isSignedIn,
+  emailVerified = false,
+  currentUserUid = '',
+  currentUserName = '',
+  isAdmin = false,
+  lostAlerts,
+  loadingLostAlerts,
+  communityEvents,
+  loadingCommunityEvents,
+  onOpenPetCard,
   onEnterOwner,
   onEnterFinder,
   onOpenAuth,
   onOpenShare,
   onNavigate,
+  onNotify,
 }: LandingViewProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
 
@@ -110,11 +132,71 @@ export function LandingView({
               Cada huella merece volver a casa.
             </p>
 
-            <p className="gsap-hero text-[15px] md:text-base text-[#63564E] leading-relaxed max-w-xl mb-8">
+            <p className="gsap-hero text-[15px] md:text-base text-[#63564E] leading-relaxed max-w-xl mb-6">
               Conectamos mascotas perdidas con las personas que pueden ayudarlas a regresar a
               casa. Gracias a la tecnología NFC, los códigos QR y la geolocalización de alta
               precisión, encontrar a su familia es simple y seguro.
             </p>
+
+            {/* Exclusive blinking community alert icon — ONLY visible for signed-in account holders */}
+            {isSignedIn && (
+              <div className="gsap-hero mb-6">
+                <button
+                  type="button"
+                  onClick={() => {
+                    document
+                      .getElementById('alertas-comunitarias')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  className={`group w-full sm:w-auto inline-flex items-center gap-3.5 px-4 py-3 rounded-2xl border text-left transition-colors cursor-pointer ${
+                    lostAlerts.length > 0
+                      ? 'bg-[#FFF0EC] border-[#F4B8AE] hover:bg-[#FFE4DC]'
+                      : 'bg-[#E0F4F1]/80 border-[#9FD5CC] hover:bg-[#E0F4F1]'
+                  }`}
+                >
+                  <span className="relative flex items-center justify-center w-10 h-10 shrink-0">
+                    {lostAlerts.length > 0 ? (
+                      <>
+                        <span className="huellitas-gps-ring" />
+                        <span className="huellitas-gps-ring huellitas-gps-ring-delayed" />
+                        <span className="huellitas-gps-core-blink relative z-10 w-9 h-9 rounded-full bg-[#D44A3A] text-[#FFFBF6] flex items-center justify-center">
+                          <BellRing className="w-4 h-4" />
+                        </span>
+                      </>
+                    ) : (
+                      <span className="relative z-10 w-9 h-9 rounded-full bg-[#0E6E68] text-[#FFFBF6] flex items-center justify-center">
+                        <Radio className="w-4 h-4" />
+                      </span>
+                    )}
+                  </span>
+                  <div className="min-w-0">
+                    <p
+                      className={`text-xs font-semibold leading-tight ${
+                        lostAlerts.length > 0 ? 'text-[#B33628]' : 'text-[#0E6E68]'
+                      }`}
+                    >
+                      {lostAlerts.length > 0
+                        ? `${lostAlerts.length} ${
+                            lostAlerts.length === 1
+                              ? 'alerta comunitaria activa en el mapa'
+                              : 'alertas comunitarias activas en el mapa'
+                          }`
+                        : 'Red comunitaria activa · Sin alertas ahora'}
+                    </p>
+                    <p className="text-[11px] text-[#63564E] mt-0.5">
+                      {lostAlerts.length > 0
+                        ? 'Tocá acá para verlas sobre el mapa y ayudar a encontrarlas'
+                        : 'Exclusivo de tu membresía · Tocá para abrir el mapa de red'}
+                    </p>
+                  </div>
+                  <ArrowRight
+                    className={`w-4 h-4 shrink-0 group-hover:translate-x-1 transition-transform ${
+                      lostAlerts.length > 0 ? 'text-[#D44A3A]' : 'text-[#0E6E68]'
+                    }`}
+                  />
+                </button>
+              </div>
+            )}
 
             {/* Primary Hero Actions */}
             <div className="gsap-hero flex flex-wrap items-center gap-3 mb-5">
@@ -227,9 +309,9 @@ export function LandingView({
                 avistamiento.
               </p>
               <ul className="space-y-2 text-xs text-[#E0F4F1] mb-8">
-                <li>· Fichas médicas, cuidados y privacidad de contacto</li>
-                <li>· Activación y pausa instantánea de avisos automáticos</li>
-                <li>· Historial privado con ubicación GPS exacta</li>
+                <li>· Historial médico con fecha, hora, veterinaria y profesional</li>
+                <li>· Alertas comunitarias en vivo sobre el mapa para miembros</li>
+                <li>· Ubicación GPS exacta y chat privado con quien la encuentre</li>
               </ul>
             </div>
 
@@ -286,6 +368,27 @@ export function LandingView({
               <PawMark className="w-56 h-56" />
             </div>
           </motion.button>
+        </div>
+      </section>
+
+      {/* COMMUNITY ALERTS & 1-CLICK SIGHTINGS MAP (Visible to ALL users, with or without membership) */}
+      <section className="max-w-7xl mx-auto px-5 md:px-8 pb-20">
+        <div className="gsap-reveal">
+          <CommunityAlertsMap
+            id="alertas-comunitarias"
+            lostPets={lostAlerts}
+            loading={loadingLostAlerts}
+            communityEvents={communityEvents}
+            loadingEvents={loadingCommunityEvents}
+            isSignedIn={isSignedIn}
+            emailVerified={emailVerified}
+            currentUserUid={currentUserUid}
+            currentUserName={currentUserName}
+            isAdmin={isAdmin}
+            onOpenPetCard={onOpenPetCard}
+            onOpenAuth={onOpenAuth}
+            onNotify={onNotify}
+          />
         </div>
       </section>
 

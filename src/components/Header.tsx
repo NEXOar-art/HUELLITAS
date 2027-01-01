@@ -1,11 +1,12 @@
 import { motion } from 'framer-motion';
-import { Home, Search, ShieldCheck, SmartphoneNfc } from 'lucide-react';
+import { BellRing, Home, Search, ShieldCheck, SmartphoneNfc } from 'lucide-react';
 import { User } from 'firebase/auth';
 import { AppView } from '../types';
 
 interface HeaderProps {
   currentView: AppView;
   user: User | null;
+  lostAlertsCount?: number;
   onNavigate: (view: AppView) => void;
   onOpenAuth: () => void;
 }
@@ -13,6 +14,7 @@ interface HeaderProps {
 export function Header({
   currentView,
   user,
+  lostAlertsCount = 0,
   onNavigate,
   onOpenAuth,
 }: HeaderProps) {
@@ -79,7 +81,30 @@ export function Header({
           </nav>
 
           {/* Zone 3: Primary action button */}
-          <div className="flex items-center shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            {user && lostAlertsCount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  onNavigate('landing');
+                  window.setTimeout(() => {
+                    document
+                      .getElementById('alertas-comunitarias')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }, 260);
+                }}
+                title={`${lostAlertsCount} alerta${lostAlertsCount === 1 ? '' : 's'} comunitaria${lostAlertsCount === 1 ? '' : 's'} activa${lostAlertsCount === 1 ? '' : 's'}`}
+                aria-label={`Ver ${lostAlertsCount} alertas comunitarias activas`}
+                className="relative inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-[#FFF0EC] border border-[#F4B8AE] text-[#B33628] text-xs font-semibold hover:bg-[#FFE4DC] transition-colors cursor-pointer"
+              >
+                <span className="relative flex h-2.5 w-2.5 shrink-0">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#D44A3A] opacity-85" />
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#D44A3A]" />
+                </span>
+                <BellRing className="w-3.5 h-3.5" />
+                <span className="tabular-nums">{lostAlertsCount}</span>
+              </button>
+            )}
 
             {user ? (
               <button

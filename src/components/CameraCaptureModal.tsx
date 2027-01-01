@@ -3,6 +3,9 @@ import {
   Camera,
   Check,
   ImagePlus,
+  Loader2,
+  LocateFixed,
+  MapPin,
   RotateCcw,
   SwitchCamera,
   X,
@@ -15,6 +18,10 @@ interface CameraCaptureModalProps {
   onClose: () => void;
   onCapture: (dataUrl: string) => void;
   title?: string;
+  /** Optional subtle device location pill rendered on the camera viewfinder */
+  locationStatus?: 'idle' | 'locating' | 'locked' | 'needs_manual' | 'manual';
+  locationLabel?: string;
+  onRequestLocation?: () => void;
 }
 
 export function CameraCaptureModal({
@@ -22,6 +29,9 @@ export function CameraCaptureModal({
   onClose,
   onCapture,
   title = 'Sacar foto de la mascota',
+  locationStatus,
+  locationLabel,
+  onRequestLocation,
 }: CameraCaptureModalProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -220,6 +230,54 @@ export function CameraCaptureModal({
                     <p className="absolute text-xs text-[#FFFBF6]/80">Iniciando cámara...</p>
                   )}
                 </>
+              )}
+
+              {/* Compact Device Location Pill */}
+              {locationStatus && (
+                <div className="absolute top-2.5 left-2.5 right-2.5 z-10 flex items-center justify-between gap-2 pointer-events-none">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium backdrop-blur-md shadow-sm max-w-[78%] truncate ${
+                      locationStatus === 'locked' || locationStatus === 'manual'
+                        ? 'bg-[#0E6E68]/90 text-[#FFFBF6]'
+                        : locationStatus === 'locating'
+                        ? 'bg-black/65 text-[#FFFBF6]'
+                        : 'bg-[#D97706]/90 text-[#FFFBF6]'
+                    }`}
+                  >
+                    {locationStatus === 'locating' ? (
+                      <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                    ) : (
+                      <MapPin className="w-3 h-3 shrink-0" />
+                    )}
+                    <span className="truncate">
+                      {locationLabel ||
+                        (locationStatus === 'locating'
+                          ? 'Ubicando dispositivo...'
+                          : locationStatus === 'locked'
+                          ? 'GPS fijado'
+                          : locationStatus === 'manual'
+                          ? 'Punto marcado'
+                          : 'Sin GPS aún')}
+                    </span>
+                  </span>
+
+                  {onRequestLocation && (
+                    <button
+                      type="button"
+                      onClick={onRequestLocation}
+                      disabled={locationStatus === 'locating'}
+                      title="Actualizar ubicación del dispositivo"
+                      aria-label="Actualizar ubicación del dispositivo"
+                      className="pointer-events-auto w-7 h-7 rounded-full bg-white/95 text-[#0E6E68] shadow-sm flex items-center justify-center hover:bg-white disabled:opacity-65 cursor-pointer shrink-0"
+                    >
+                      {locationStatus === 'locating' ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <LocateFixed className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  )}
+                </div>
               )}
             </div>
 

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { onAuthStateChanged, User } from 'firebase/auth';
+import { collection, limit, onSnapshot, query, where } from 'firebase/firestore';
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
 import { ArrowRight, ShieldCheck, SmartphoneNfc } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
@@ -17,10 +18,12 @@ import { OfflineIndicator } from './components/PWAInstallButton';
 import { PublicPetCard } from './components/PublicPetCard';
 import { ShareAppModal } from './components/ShareAppModal';
 import { ToastContainer, ToastItem } from './components/Toast';
-import { auth } from './lib/firebase';
+import { auth, db } from './lib/firebase';
 import { HighAccuracyFix } from './lib/geolocation';
 import { generateId, parseAppRouteFromUrl } from './lib/utils';
-import { AppView, SightingSource } from './types';
+import { AppView, CommunityEvent, Pet, SightingSource } from './types';
+
+const ADMIN_EMAIL = 'gastonrobertogimenez@gmail.com';
 
 function getAppBasePath(): string {
   const rawBase = import.meta.env.BASE_URL || '/';
@@ -42,6 +45,10 @@ export default function App() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [lostAlerts, setLostAlerts] = useState<Pet[]>([]);
+  const [loadingLostAlerts, setLoadingLostAlerts] = useState(false);
+  const [communityEvents, setCommunityEvents] = useState<CommunityEvent[]>([]);
+  const [loadingCommunityEvents, setLoadingCommunityEvents] = useState(true);
 
   const notify = useCallback(
     (message: string, tone: 'success' | 'info' | 'warning' = 'info') => {
@@ -68,6 +75,68 @@ export default function App() {
         setUser(null);
         setEmailVerified(false);
         setAuthReady(true);
+      }
+    );
+    return unsub;
+  }, []);
+
+  // Community lost-pet alerts subscription — ONLY active for authenticated account holders (membership benefit)
+  const uid = user?.uid || '';
+  useEffect(() => {
+    if (!authReady || !uid) {
+      setLostAlerts([]);
+      setLoadingLostAlerts(false);
+      return;
+    }
+    setLoadingLostAlerts(true);
+    const q = query(
+      collection(db, 'pets'),
+      where('status', '==', 'lost'),
+      limit(40)
+    );
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const list = snap.docs.map((d) => d.data() as Pet);
+        list.sort((a, b) => {
+          const ta = a.updatedAt?.toMillis?.() ?? a.createdAt?.toMillis?.() ?? 0;
+          const tb = b.updatedAt?.toMillis?.() ?? b.createdAt?.toMillis?.() ?? 0;
+          return tb - ta;
+        });
+        setLostAlerts(list);
+        setLoadingLostAlerts(false);
+      },
+      (err) => {
+        console.warn('HUELLITAS community alerts error:', err);
+        setLoadingLostAlerts(false);
+      }
+    );
+    return unsub;
+  }, [authReady, uid]);
+
+  // Public 1-click community sighting events — visible to ALL users (with or without membership/account)
+  useEffect(() => {
+    setLoadingCommunityEvents(true);
+    const q = query(
+      collection(db, 'communityEvents'),
+      where('active', '==', true),
+      limit(40)
+    );
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const list = snap.docs.map((d) => d.data() as CommunityEvent);
+        list.sort((a, b) => {
+          const ta = a.createdAt?.toMillis?.() ?? 0;
+          const tb = b.createdAt?.toMillis?.() ?? 0;
+          return tb - ta;
+        });
+        setCommunityEvents(list);
+        setLoadingCommunityEvents(false);
+      },
+      (err) => {
+        console.warn('HUELLITAS community events error:', err);
+        setLoadingCommunityEvents(false);
       }
     );
     return unsub;
@@ -192,6 +261,7 @@ export default function App() {
           <Header
             currentView={view}
             user={user}
+            lostAlertsCount={user ? lostAlerts.length : 0}
             onNavigate={navigateTo}
             onOpenAuth={() => setAuthModalOpen(true)}
           />
@@ -208,11 +278,21 @@ export default function App() {
                 >
                   <LandingView
                     isSignedIn={Boolean(user)}
+                    emailVerified={emailVerified}
+                    currentUserUid={user?.uid || ''}
+                    currentUserName={user?.displayName || ''}
+                    isAdmin={Boolean(emailVerified && user?.email?.toLowerCase() === ADMIN_EMAIL)}
+                    lostAlerts={lostAlerts}
+                    loadingLostAlerts={loadingLostAlerts}
+                    communityEvents={communityEvents}
+                    loadingCommunityEvents={loadingCommunityEvents}
+                    onOpenPetCard={(code) => openPetCard(code, 'web', false)}
                     onEnterOwner={handleEnterOwner}
                     onEnterFinder={() => navigateTo('finder')}
                     onOpenAuth={() => setAuthModalOpen(true)}
                     onOpenShare={() => setShareModalOpen(true)}
                     onNavigate={navigateTo}
+                    onNotify={notify}
                   />
                 </motion.div>
               )}
@@ -229,6 +309,11 @@ export default function App() {
                     user={user}
                     authReady={authReady}
                     emailVerified={emailVerified}
+                    isAdmin={Boolean(emailVerified && user?.email?.toLowerCase() === ADMIN_EMAIL)}
+                    lostAlerts={lostAlerts}
+                    loadingLostAlerts={loadingLostAlerts}
+                    communityEvents={communityEvents}
+                    loadingCommunityEvents={loadingCommunityEvents}
                     onOpenAuth={() => setAuthModalOpen(true)}
                     onRefreshUser={handleRefreshUser}
                     onSimulateScan={(code, src) => openPetCard(code, src || 'qr', false)}

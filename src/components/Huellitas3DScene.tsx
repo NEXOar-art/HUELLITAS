@@ -1,12 +1,12 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import gsap from 'gsap';
-import { Cpu, QrCode } from 'lucide-react';
+import { QrCode } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 export type EmblemFinish = 'logo' | 'amarillo' | 'naranja';
-type ShowcaseBadge = 'none' | 'nfc' | 'qr';
+type ShowcaseBadge = 'front' | 'qr';
 
 interface Huellitas3DSceneProps {
   className?: string;
@@ -107,99 +107,6 @@ function createShellGradientTexture(stops: [string, string, string, string]): TH
   return tex;
 }
 
-function createNfcPcbTexture(): THREE.CanvasTexture {
-  const size = 512;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.fillStyle = '#0D4B47';
-    ctx.fillRect(0, 0, size, size);
-
-    ctx.strokeStyle = 'rgba(31, 166, 155, 0.14)';
-    ctx.lineWidth = 2;
-    for (let i = 0; i < size; i += 16) {
-      ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i, size);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(0, i);
-      ctx.lineTo(size, i);
-      ctx.stroke();
-    }
-
-    ctx.strokeStyle = '#E59D54';
-    for (let r = 112; r <= 204; r += 18) {
-      ctx.lineWidth = 5.5;
-      ctx.beginPath();
-      ctx.arc(size / 2, size / 2, r, 0.08, Math.PI * 2 - 0.08);
-      ctx.stroke();
-    }
-
-    ctx.strokeStyle = '#F2C14E';
-    ctx.lineWidth = 4;
-    const angles = [0.4, 1.15, 1.98, 2.75, 3.55, 4.3, 5.1, 5.88];
-    angles.forEach((a) => {
-      ctx.beginPath();
-      ctx.moveTo(size / 2 + Math.cos(a) * 58, size / 2 + Math.sin(a) * 58);
-      ctx.lineTo(size / 2 + Math.cos(a) * 116, size / 2 + Math.sin(a) * 116);
-      ctx.stroke();
-      ctx.fillStyle = '#F2C14E';
-      ctx.beginPath();
-      ctx.arc(size / 2 + Math.cos(a) * 116, size / 2 + Math.sin(a) * 116, 5.5, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
-    ctx.fillStyle = '#FFFBF6';
-    ctx.font = 'bold 28px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('NFC · 13.56 MHz', size / 2, size / 2 - 140);
-    ctx.font = '600 20px monospace';
-    ctx.fillStyle = '#BCE6DF';
-    ctx.fillText('HUELLITAS NTAG215', size / 2, size / 2 + 162);
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-function createNfcChipTopTexture(): THREE.CanvasTexture {
-  const size = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.fillStyle = '#181C1E';
-    ctx.fillRect(0, 0, size, size);
-    ctx.strokeStyle = '#F2C14E';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(18, 18, size - 36, size - 36);
-
-    ctx.fillStyle = '#F2C14E';
-    ctx.beginPath();
-    ctx.arc(46, 46, 8, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = '#FFFBF6';
-    ctx.font = 'bold 54px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('NFC', size / 2, size / 2 - 12);
-
-    ctx.fillStyle = '#1FA69B';
-    ctx.font = '600 22px monospace';
-    ctx.fillText('CHIP ID', size / 2, size / 2 + 38);
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
-}
-
 function createBackQrPlateTexture(): THREE.CanvasTexture {
   const size = 512;
   const canvas = document.createElement('canvas');
@@ -212,7 +119,14 @@ function createBackQrPlateTexture(): THREE.CanvasTexture {
 
     ctx.strokeStyle = '#0E6E68';
     ctx.lineWidth = 10;
-    ctx.strokeRect(36, 36, size - 72, size - 72);
+    ctx.setLineDash([22, 12]);
+    ctx.strokeRect(28, 28, size - 56, size - 56);
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = '#0E6E68';
+    ctx.font = 'bold 26px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('ESPACIO PARA TU QR', size / 2, 78);
 
     const startX = 136;
     const startY = 108;
@@ -243,9 +157,9 @@ function createBackQrPlateTexture(): THREE.CanvasTexture {
     ctx.font = 'bold 34px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('HUELLITAS', size / 2, 412);
-    ctx.fillStyle = '#63564E';
-    ctx.font = '600 20px monospace';
-    ctx.fillText('QR + NFC TAG', size / 2, 444);
+    ctx.fillStyle = '#D44A3A';
+    ctx.font = 'bold 22px monospace';
+    ctx.fillText('TU COLLAR · QR GRATIS', size / 2, 448);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -472,7 +386,7 @@ function SoftwareGlTicker({ timelineRef }: SoftwareGlTickerProps) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Composite Smart Collar + Automatic Exploding / Rotating NFC Chip Assembly  */
+/* Composite Collar + QR Sticker Placement Assembly (No NFC electronics)      */
 /* -------------------------------------------------------------------------- */
 
 interface CollarAssemblyProps {
@@ -488,19 +402,15 @@ function CollarAssembly({ finish, rigRef, isSoftwareGl }: CollarAssemblyProps) {
   const bailRef = useRef<THREE.Group | null>(null);
   const pawGroupRef = useRef<THREE.Group | null>(null);
   const frontShellRef = useRef<THREE.Mesh | null>(null);
-  const gasketRef = useRef<THREE.Mesh | null>(null);
   const bezelRef = useRef<THREE.Mesh | null>(null);
-  const nfcGroupRef = useRef<THREE.Group | null>(null);
-  const shieldRef = useRef<THREE.Mesh | null>(null);
-  const cushionRef = useRef<THREE.Mesh | null>(null);
-  const backShellRef = useRef<THREE.Group | null>(null);
-  const screwsRef = useRef<THREE.Group | null>(null);
+  const backShellRef = useRef<THREE.Mesh | null>(null);
+  const qrFrameRef = useRef<THREE.Mesh | null>(null);
+  const qrStickerRef = useRef<THREE.Group | null>(null);
   const guideRailRef = useRef<THREE.Mesh | null>(null);
 
   const ringMatRef = useRef<THREE.MeshPhysicalMaterial | null>(null);
   const heartMatRef = useRef<THREE.MeshPhysicalMaterial | null>(null);
   const strapMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
-  const nfcGlowMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
 
   const preset = FINISH_PRESETS[finish];
   const maxAniso = useMemo(() => gl.capabilities.getMaxAnisotropy(), [gl]);
@@ -519,9 +429,9 @@ function CollarAssembly({ finish, rigRef, isSoftwareGl }: CollarAssemblyProps) {
     applyPlanarSquircleUV(frontGeo, 2.25);
 
     const backGeo = new THREE.ExtrudeGeometry(baseShape, {
-      depth: 0.16,
+      depth: 0.14,
       bevelEnabled: true,
-      bevelThickness: 0.05,
+      bevelThickness: 0.045,
       bevelSize: 0.04,
       bevelSegments: 4,
       curveSegments: 24,
@@ -531,7 +441,7 @@ function CollarAssembly({ finish, rigRef, isSoftwareGl }: CollarAssemblyProps) {
 
     const bezelShape = createHollowSquircleShape(2.26, 1.94, 0.62, 0.5);
     const bezelGeo = new THREE.ExtrudeGeometry(bezelShape, {
-      depth: 0.34,
+      depth: 0.3,
       bevelEnabled: true,
       bevelThickness: 0.03,
       bevelSize: 0.025,
@@ -540,16 +450,17 @@ function CollarAssembly({ finish, rigRef, isSoftwareGl }: CollarAssemblyProps) {
     });
     bezelGeo.center();
 
-    const gasketShape = createHollowSquircleShape(2.02, 1.72, 0.52, 0.44);
-    const gasketGeo = new THREE.ExtrudeGeometry(gasketShape, {
-      depth: 0.055,
+    // Recessed frame marking exactly where the QR sticker adheres on the back
+    const qrFrameShape = createHollowSquircleShape(1.56, 1.36, 0.16, 0.1);
+    const qrFrameGeo = new THREE.ExtrudeGeometry(qrFrameShape, {
+      depth: 0.035,
       bevelEnabled: true,
-      bevelThickness: 0.015,
-      bevelSize: 0.015,
-      bevelSegments: 3,
-      curveSegments: 20,
+      bevelThickness: 0.01,
+      bevelSize: 0.01,
+      bevelSegments: 2,
+      curveSegments: 16,
     });
-    gasketGeo.center();
+    qrFrameGeo.center();
 
     const mainPadGeo = new THREE.ExtrudeGeometry(createMainPadShape(), {
       depth: 0.1,
@@ -573,18 +484,19 @@ function CollarAssembly({ finish, rigRef, isSoftwareGl }: CollarAssemblyProps) {
 
     const strapGeo = new THREE.TorusGeometry(0.96, 0.115, 18, 64);
     const toeGeo = new THREE.SphereGeometry(0.22, 20, 16);
-    const pcbGeo = new THREE.CylinderGeometry(0.76, 0.76, 0.045, 48);
-    pcbGeo.rotateX(Math.PI / 2);
 
-    const icGeo = new THREE.BoxGeometry(0.46, 0.46, 0.065);
-    const shieldGeo = new THREE.CylinderGeometry(0.79, 0.79, 0.025, 48);
-    shieldGeo.rotateX(Math.PI / 2);
+    const qrBackingShape = createRoundedSquareShape(1.36, 0.12);
+    const qrBackingGeo = new THREE.ExtrudeGeometry(qrBackingShape, {
+      depth: 0.028,
+      bevelEnabled: true,
+      bevelThickness: 0.008,
+      bevelSize: 0.008,
+      bevelSegments: 2,
+      curveSegments: 16,
+    });
+    qrBackingGeo.center();
 
-    const cushionGeo = new THREE.TorusGeometry(0.76, 0.055, 14, 48);
-    const qrPlateGeo = new THREE.PlaneGeometry(1.22, 1.22);
-    const screwGeo = new THREE.CylinderGeometry(0.055, 0.055, 0.16, 12);
-    screwGeo.rotateX(Math.PI / 2);
-
+    const qrPlateGeo = new THREE.PlaneGeometry(1.26, 1.26);
     const bailGeo = new THREE.TorusGeometry(0.19, 0.046, 14, 32);
     const shadowGeo = new THREE.PlaneGeometry(4.6, 1.8);
 
@@ -592,17 +504,13 @@ function CollarAssembly({ finish, rigRef, isSoftwareGl }: CollarAssemblyProps) {
       frontGeo,
       backGeo,
       bezelGeo,
-      gasketGeo,
+      qrFrameGeo,
       mainPadGeo,
       heartGeo,
       strapGeo,
       toeGeo,
-      pcbGeo,
-      icGeo,
-      shieldGeo,
-      cushionGeo,
+      qrBackingGeo,
       qrPlateGeo,
-      screwGeo,
       bailGeo,
       shadowGeo,
     };
@@ -615,14 +523,10 @@ function CollarAssembly({ finish, rigRef, isSoftwareGl }: CollarAssemblyProps) {
   }, [geometries]);
 
   const staticTextures = useMemo(() => {
-    const pcbTex = createNfcPcbTexture();
-    const chipTex = createNfcChipTopTexture();
     const qrTex = createBackQrPlateTexture();
     const shadowTex = createContactShadowTexture();
-    [pcbTex, chipTex, qrTex].forEach((t) => {
-      t.anisotropy = maxAniso;
-    });
-    return { pcbTex, chipTex, qrTex, shadowTex };
+    qrTex.anisotropy = maxAniso;
+    return { qrTex, shadowTex };
   }, [maxAniso]);
 
   useEffect(() => {
@@ -646,78 +550,61 @@ function CollarAssembly({ finish, rigRef, isSoftwareGl }: CollarAssemblyProps) {
   useFrame((state, delta) => {
     const dt = Math.min(0.05, delta);
     const rig = rigRef.current;
-    const t = rig.explode; // 0 = assembled, 1 = fully exploded revealing NFC chip
+    const t = rig.explode; // 0 = assembled, 1 = separated showing exact QR sticker slot
     const elapsed = state.clock.elapsedTime;
 
-    // Automatic camera framing smoothly zooms out as parts expand so nothing clips
     camera.position.x = 0;
     camera.position.y = rig.camY;
     camera.position.z = rig.camZ;
     _lookTarget.set(0, rig.lookY, 0);
     camera.lookAt(_lookTarget);
 
-    // Automatic 360° turntable rotation + gentle living float
     if (rootRef.current) {
       rootRef.current.position.y = -0.05 + (isSoftwareGl ? 0 : Math.sin(elapsed * 1.15) * 0.045);
       rootRef.current.rotation.y = rig.rotY;
       rootRef.current.rotation.x = rig.rotX;
     }
 
-    // Staggered CAD-like exploded positions along Z & Y
     const easeRange = (start: number, end: number) =>
       THREE.MathUtils.clamp((t - start) / (end - start), 0, 1);
 
     const pPaw = easeRange(0.0, 0.72);
     const pFront = easeRange(0.06, 0.8);
-    const pGasket = easeRange(0.12, 0.82);
-    const pNfc = easeRange(0.16, 0.94);
-    const pBack = easeRange(0.05, 0.86);
+    const pBack = easeRange(0.05, 0.84);
+    const pQr = easeRange(0.14, 0.96);
     const pStrap = easeRange(0.0, 0.75);
 
     if (pawGroupRef.current) {
-      pawGroupRef.current.position.z = 0.24 + pPaw * 1.72;
+      pawGroupRef.current.position.z = 0.22 + pPaw * 0.95;
     }
     if (frontShellRef.current) {
-      frontShellRef.current.position.z = 0.14 + pFront * 1.26;
-    }
-    if (gasketRef.current) {
-      gasketRef.current.position.z = 0.07 + pGasket * 0.82;
+      frontShellRef.current.position.z = 0.12 + pFront * 0.56;
     }
     if (bezelRef.current) {
-      bezelRef.current.position.z = -t * 0.16;
-    }
-    if (nfcGroupRef.current) {
-      nfcGroupRef.current.position.z = pNfc * 0.34;
-      nfcGroupRef.current.position.y = pNfc * 0.08;
-      nfcGroupRef.current.scale.setScalar(1 + pNfc * 0.14);
-      nfcGroupRef.current.rotation.z = isSoftwareGl
-        ? pNfc * 0.15
-        : pNfc * 0.18 + Math.sin(elapsed * 0.95) * 0.05 * pNfc;
-    }
-    if (shieldRef.current) {
-      shieldRef.current.position.z = -0.05 - pBack * 0.56;
-    }
-    if (cushionRef.current) {
-      cushionRef.current.position.z = -0.07 - pBack * 0.88;
+      bezelRef.current.position.z = 0;
     }
     if (backShellRef.current) {
-      backShellRef.current.position.z = -0.15 - pBack * 1.3;
+      backShellRef.current.position.z = -0.11 - pBack * 0.38;
     }
-    if (screwsRef.current) {
-      screwsRef.current.position.z = -0.16 - pBack * 1.82;
+    if (qrFrameRef.current) {
+      qrFrameRef.current.position.z = -0.22 - pBack * 0.52;
+    }
+    if (qrStickerRef.current) {
+      qrStickerRef.current.position.z = -0.23 - pQr * 1.32;
+      qrStickerRef.current.scale.setScalar(1 + pQr * 0.1);
     }
     if (bailRef.current) {
-      bailRef.current.position.y = 1.24 + pStrap * 0.32;
+      bailRef.current.position.y = 1.24 + pStrap * 0.28;
     }
     if (strapRef.current) {
-      strapRef.current.position.y = 1.56 + pStrap * 0.62;
+      strapRef.current.position.y = 1.56 + pStrap * 0.54;
     }
     if (guideRailRef.current) {
-      guideRailRef.current.scale.y = Math.max(0.001, t * 4.15);
+      guideRailRef.current.scale.y = Math.max(0.001, t * 2.8);
+      guideRailRef.current.position.z = -t * 0.32;
       guideRailRef.current.visible = t > 0.04;
     }
 
-    // Smooth material color transitions across Logo / Amarillo / Naranja
     const colorLerp = isSoftwareGl ? 1 : 1 - Math.exp(-3.5 * dt);
     if (ringMatRef.current) {
       _color.setHex(preset.ringHex);
@@ -731,12 +618,6 @@ function CollarAssembly({ finish, rigRef, isSoftwareGl }: CollarAssemblyProps) {
       _color.setHex(preset.strapHex);
       strapMatRef.current.color.lerp(_color, colorLerp);
     }
-    if (nfcGlowMatRef.current) {
-      _color.setHex(preset.accentHex);
-      nfcGlowMatRef.current.color.lerp(_color, colorLerp);
-      nfcGlowMatRef.current.emissive.lerp(_color, colorLerp);
-      nfcGlowMatRef.current.emissiveIntensity = 0.25 + pNfc * 1.0;
-    }
   });
 
   const toeSpecs: Array<[number, number, number, number, number]> = [
@@ -744,13 +625,6 @@ function CollarAssembly({ finish, rigRef, isSoftwareGl }: CollarAssemblyProps) {
     [-0.25, 0.6, 0.16, 0.82, 1.15],
     [0.25, 0.6, -0.16, 0.82, 1.15],
     [0.64, 0.2, -0.32, 0.86, 1.12],
-  ];
-
-  const screwOffsets: Array<[number, number]> = [
-    [-0.78, -0.78],
-    [0.78, -0.78],
-    [-0.78, 0.78],
-    [0.78, 0.78],
   ];
 
   return (
@@ -846,7 +720,7 @@ function CollarAssembly({ finish, rigRef, isSoftwareGl }: CollarAssemblyProps) {
         <mesh
           ref={frontShellRef}
           geometry={geometries.frontGeo}
-          position={[0, 0, 0.14]}
+          position={[0, 0, 0.12]}
           castShadow
           receiveShadow
         >
@@ -859,12 +733,7 @@ function CollarAssembly({ finish, rigRef, isSoftwareGl }: CollarAssemblyProps) {
           />
         </mesh>
 
-        {/* 5. Silicone Waterproof Gasket */}
-        <mesh ref={gasketRef} geometry={geometries.gasketGeo} position={[0, 0, 0.07]}>
-          <meshStandardMaterial color="#1E292B" roughness={0.85} metalness={0.02} />
-        </mesh>
-
-        {/* 6. Machined Metallic Outer Frame / Bezel */}
+        {/* 5. Machined Metallic Outer Frame / Bezel */}
         <mesh ref={bezelRef} geometry={geometries.bezelGeo} position={[0, 0, 0]} castShadow>
           <meshPhysicalMaterial
             color="#E8C675"
@@ -874,110 +743,50 @@ function CollarAssembly({ finish, rigRef, isSoftwareGl }: CollarAssemblyProps) {
           />
         </mesh>
 
-        {/* 7. INTERNAL NFC CHIP & COPPER ANTENNA MODULE */}
-        <group ref={nfcGroupRef} position={[0, 0, 0]}>
-          <mesh geometry={geometries.pcbGeo} castShadow receiveShadow>
-            <meshStandardMaterial
-              map={staticTextures.pcbTex}
-              roughness={0.42}
-              metalness={0.18}
-            />
-          </mesh>
-
-          {[0.46, 0.56, 0.66].map((radius) => (
-            <mesh key={radius} position={[0, 0, 0.028]}>
-              <torusGeometry args={[radius, 0.017, 12, 64]} />
-              <meshPhysicalMaterial
-                color="#DF8C49"
-                metalness={0.94}
-                roughness={0.18}
-                clearcoat={0.6}
-              />
-            </mesh>
-          ))}
-
-          <mesh position={[0, 0, 0.032]}>
-            <torusGeometry args={[0.74, 0.018, 12, 64]} />
-            <meshStandardMaterial
-              ref={nfcGlowMatRef}
-              color={preset.accentHex}
-              emissive={preset.accentHex}
-              emissiveIntensity={0.35}
-              roughness={0.2}
-              metalness={0.3}
-            />
-          </mesh>
-
-          <mesh geometry={geometries.icGeo} position={[0, 0, 0.042]} castShadow>
-            <meshPhysicalMaterial
-              map={staticTextures.chipTex}
-              roughness={0.2}
-              metalness={0.5}
-              clearcoat={0.85}
-            />
-          </mesh>
-
-          {[-0.16, -0.05, 0.05, 0.16].map((offset) => (
-            <group key={offset}>
-              <mesh position={[offset, 0.25, 0.03]}>
-                <boxGeometry args={[0.04, 0.06, 0.025]} />
-                <meshStandardMaterial color="#F2C14E" metalness={0.95} roughness={0.2} />
-              </mesh>
-              <mesh position={[offset, -0.25, 0.03]}>
-                <boxGeometry args={[0.04, 0.06, 0.025]} />
-                <meshStandardMaterial color="#F2C14E" metalness={0.95} roughness={0.2} />
-              </mesh>
-            </group>
-          ))}
-        </group>
-
-        {/* 8. RF Ferrite Shielding Foil */}
-        <mesh ref={shieldRef} geometry={geometries.shieldGeo} position={[0, 0, -0.05]}>
+        {/* 6. Solid Rear Housing (no electronics / no NFC) */}
+        <mesh
+          ref={backShellRef}
+          geometry={geometries.backGeo}
+          position={[0, 0, -0.11]}
+          castShadow
+          receiveShadow
+        >
           <meshPhysicalMaterial
-            color="#CBD5D9"
-            metalness={0.9}
-            roughness={0.26}
-            clearcoat={0.35}
+            map={shellTex}
+            roughness={0.34}
+            metalness={0.08}
+            clearcoat={0.45}
           />
         </mesh>
 
-        {/* 9. Shock-Absorber Silicone Cushion Ring */}
-        <mesh ref={cushionRef} geometry={geometries.cushionGeo} position={[0, 0, -0.07]}>
-          <meshStandardMaterial color="#FFF3E6" roughness={0.82} metalness={0.0} />
+        {/* 7. Rear Recessed Guide Frame (marks where the QR sticker goes) */}
+        <mesh ref={qrFrameRef} geometry={geometries.qrFrameGeo} position={[0, 0, -0.22]}>
+          <meshPhysicalMaterial
+            color="#0E6E68"
+            roughness={0.35}
+            metalness={0.25}
+            clearcoat={0.4}
+          />
         </mesh>
 
-        {/* 10. Rear Housing + Laser QR Plate */}
-        <group ref={backShellRef} position={[0, 0, -0.15]}>
-          <mesh geometry={geometries.backGeo} castShadow receiveShadow>
-            <meshPhysicalMaterial
-              map={shellTex}
-              roughness={0.34}
-              metalness={0.08}
-              clearcoat={0.45}
-            />
+        {/* 8. Removable / Printable QR Sticker Plate (user attaches it to their own collar) */}
+        <group ref={qrStickerRef} position={[0, 0, -0.23]}>
+          <mesh geometry={geometries.qrBackingGeo} castShadow receiveShadow>
+            <meshStandardMaterial color="#FFFBF6" roughness={0.55} metalness={0.02} />
           </mesh>
           <mesh
             geometry={geometries.qrPlateGeo}
-            position={[0, 0, -0.135]}
+            position={[0, 0, -0.024]}
             rotation={[0, Math.PI, 0]}
           >
             <meshStandardMaterial
               map={staticTextures.qrTex}
-              roughness={0.45}
+              roughness={0.42}
               metalness={0.02}
               polygonOffset
               polygonOffsetFactor={-1}
             />
           </mesh>
-        </group>
-
-        {/* 11. Four Stainless Corner Fasteners */}
-        <group ref={screwsRef} position={[0, 0, -0.16]}>
-          {screwOffsets.map(([sx, sy], i) => (
-            <mesh key={i} geometry={geometries.screwGeo} position={[sx, sy, 0]}>
-              <meshPhysicalMaterial color="#DDE3E6" metalness={0.95} roughness={0.18} />
-            </mesh>
-          ))}
         </group>
       </group>
 
@@ -1004,27 +813,26 @@ function CollarAssembly({ finish, rigRef, isSoftwareGl }: CollarAssemblyProps) {
 
 export function Huellitas3DScene({ className = '' }: Huellitas3DSceneProps) {
   const [finishIndex, setFinishIndex] = useState(0);
-  const [badge, setBadge] = useState<ShowcaseBadge>('none');
+  const [badge, setBadge] = useState<ShowcaseBadge>('front');
   const [fallbackActive, setFallbackActive] = useState(false);
 
   const isSoftwareGl = useMemo(() => detectSoftwareWebGL(), []);
   const rigRef = useRef<ShowcaseRig>({
     explode: 0,
-    rotY: -0.22,
+    rotY: -0.2,
     rotX: 0.08,
-    camY: 0.48,
-    camZ: 6.15,
-    lookY: 0.22,
+    camY: 0.45,
+    camZ: 6.1,
+    lookY: 0.2,
   });
   const timelineRef = useRef<gsap.core.Timeline | null>(null);
-  const badgeRef = useRef<ShowcaseBadge>('none');
+  const badgeRef = useRef<ShowcaseBadge>('front');
 
-  // Continuous autonomous choreography:
+  // Continuous autonomous choreography focused 100% on the QR sticker placement:
   // 1) Front hero assembled pose
-  // 2) Smooth turn to rear showing the QR plate & stainless fasteners
-  // 3) Rotate to 3/4 profile and explode all 11 layers revealing the NFC chip & copper coil
-  // 4) Full 360° orbit while exploded so every layer & angle is visible
-  // 5) Reassemble seamlessly back into the hero front pose and cycle finish color
+  // 2) Smooth turn to rear showing the QR frame where each user places their QR
+  // 3) Gently separate the QR sticker so it is crystal clear how it sticks behind the collar
+  // 4) Close smoothly and return to the hero front angle in the next finish color
   useEffect(() => {
     const rig = rigRef.current;
     const setBadgeSafe = (next: ShowcaseBadge) => {
@@ -1042,90 +850,76 @@ export function Huellitas3DScene({ className = '' }: Huellitas3DSceneProps) {
       },
       onUpdate: () => {
         const normAngle = ((rig.rotY % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-        const showingBack = normAngle > Math.PI * 0.68 && normAngle < Math.PI * 1.32;
-        if (rig.explode >= 0.38) {
-          setBadgeSafe('nfc');
-        } else if (showingBack) {
+        const showingBack = normAngle > Math.PI * 0.62 && normAngle < Math.PI * 1.48;
+        if (rig.explode >= 0.2 || showingBack) {
           setBadgeSafe('qr');
         } else {
-          setBadgeSafe('none');
+          setBadgeSafe('front');
         }
       },
     });
 
-    // Phase 1: Brief poised hero front presentation
     tl.to(rig, {
-      rotY: 0.28,
+      rotY: 0.24,
       rotX: 0.07,
       duration: 1.5,
       ease: 'sine.inOut',
     })
-      // Phase 2: Rotate smoothly to back to show the QR plate + corner screws
       .to(rig, {
         rotY: Math.PI,
-        rotX: -0.04,
-        camZ: 6.45,
-        duration: 2.0,
+        rotX: -0.02,
+        camZ: 6.25,
+        duration: 2.1,
         ease: 'power2.inOut',
       })
       .to(rig, {
-        rotY: Math.PI + 0.22,
-        duration: 0.9,
+        rotY: Math.PI + 0.14,
+        duration: 1.2,
         ease: 'sine.inOut',
       })
-      // Phase 3: Turn to 3/4 side view and EXPLODE all 11 layers revealing the NFC chip
       .to(rig, {
-        rotY: Math.PI * 1.36,
-        rotX: 0.14,
-        camY: 0.92,
-        camZ: 8.15,
-        lookY: 0.36,
-        duration: 1.7,
+        rotY: Math.PI * 1.28,
+        rotX: 0.1,
+        camY: 0.72,
+        camZ: 7.35,
+        lookY: 0.28,
+        duration: 1.5,
         ease: 'power2.inOut',
       })
       .to(
         rig,
         {
           explode: 1,
-          duration: 1.7,
+          duration: 1.5,
           ease: 'power3.out',
         },
         '<'
       )
-      // Phase 4: Full slow 360° turntable sweep while exploded showing every single layer
       .to(rig, {
-        rotY: Math.PI * 2.28,
-        rotX: 0.18,
-        duration: 3.1,
+        rotY: Math.PI * 0.78,
+        rotX: 0.08,
+        duration: 2.6,
         ease: 'sine.inOut',
       })
-      .to(rig, {
-        rotY: Math.PI * 3.18,
-        rotX: 0.11,
-        duration: 2.8,
-        ease: 'sine.inOut',
-      })
-      // Phase 5: REASSEMBLE smoothly returning to exact front hero angle (zero-jump loop)
       .to(rig, {
         explode: 0,
-        duration: 1.55,
+        duration: 1.45,
         ease: 'power3.inOut',
       })
       .to(
         rig,
         {
-          rotY: Math.PI * 4 - 0.22,
+          rotY: Math.PI * 2 - 0.2,
           rotX: 0.08,
-          camY: 0.48,
-          camZ: 6.15,
-          lookY: 0.22,
-          duration: 1.75,
+          camY: 0.45,
+          camZ: 6.1,
+          lookY: 0.2,
+          duration: 1.85,
           ease: 'power2.inOut',
         },
         '<'
       )
-      // Brief calm pause before seamlessly repeating in the next finish
-      .to({}, { duration: 0.85 });
+      .to({}, { duration: 0.9 });
 
     timelineRef.current = tl;
 
@@ -1159,13 +953,13 @@ export function Huellitas3DScene({ className = '' }: Huellitas3DSceneProps) {
       {/* Pure unobstructed 3D Canvas — automatic spin, explode & reassemble with no controls */}
       <div
         className="w-full h-[360px] sm:h-[400px] md:h-[430px] pointer-events-none"
-        aria-label="Medalla inteligente 3D con giro, despiece y reensamblado automáticos mostrando el chip NFC interior y el código QR trasero."
+        aria-label="Medalla 3D de HUELLITAS con giro automático mostrando dónde va el código QR en la parte trasera de tu collar."
       >
         <Canvas
           frameloop={isSoftwareGl ? 'demand' : 'always'}
           dpr={isSoftwareGl ? 1 : [1, 2]}
           shadows={!isSoftwareGl}
-          camera={{ position: [0, 0.48, 6.15], fov: 36, near: 0.1, far: 45 }}
+          camera={{ position: [0, 0.45, 6.1], fov: 36, near: 0.1, far: 45 }}
           gl={{
             antialias: !isSoftwareGl,
             alpha: true,
@@ -1208,17 +1002,11 @@ export function Huellitas3DScene({ className = '' }: Huellitas3DSceneProps) {
 
       {/* Minimal static top caption (zero controls, zero pulsating dots) */}
       <div className="pointer-events-none absolute top-4 left-5 right-5 flex items-center justify-between gap-2">
-        <p className="text-[11px] font-medium text-[#63564E]">Medalla inteligente 3D</p>
-        {badge === 'nfc' && (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#0E6E68]/92 text-[#FFFBF6] text-[10px] font-semibold">
-            <Cpu className="w-3 h-3" />
-            <span>Chip NFC interior</span>
-          </span>
-        )}
+        <p className="text-[11px] font-medium text-[#63564E]">Medalla 3D · Espacio para QR</p>
         {badge === 'qr' && (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#26201D]/90 text-[#FFFBF6] text-[10px] font-semibold">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#0E6E68]/92 text-[#FFFBF6] text-[10px] font-semibold">
             <QrCode className="w-3 h-3" />
-            <span>Código QR trasero</span>
+            <span>Acá va tu QR gratuito</span>
           </span>
         )}
       </div>

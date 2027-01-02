@@ -24,7 +24,7 @@ export function ShareAppModal({ open, onClose, onNotify }: ShareAppModalProps) {
 
   const shareUrl = getAppBaseUrl();
   const shareText =
-    'Conocé HUELLITAS: cada huella merece volver a casa. Identificación de mascotas con NFC, QR y GPS.';
+    'Conocé HUELLITAS: cada huella merece volver a casa. Identificación de mascotas con código QR gratuito y GPS.';
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(`${shareText} ${shareUrl}`)}`;
   const appLogoSrc = `${import.meta.env.BASE_URL || '/'}pwa-192x192.png`;
 

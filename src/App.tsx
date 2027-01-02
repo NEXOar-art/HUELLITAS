@@ -5,7 +5,7 @@
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { collection, limit, onSnapshot, query, where } from 'firebase/firestore';
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
-import { ArrowRight, ShieldCheck, SmartphoneNfc } from 'lucide-react';
+import { ArrowRight, QrCode, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { AdminPanel } from './components/AdminPanel';
 import { AuthModal } from './components/AuthModal';
@@ -15,6 +15,7 @@ import { Header } from './components/Header';
 import { LandingView } from './components/LandingView';
 import { OwnerDashboard } from './components/OwnerDashboard';
 import { OfflineIndicator } from './components/PWAInstallButton';
+import { PublicidadModal } from './components/PublicidadModal';
 import { PublicPetCard } from './components/PublicPetCard';
 import { ShareAppModal } from './components/ShareAppModal';
 import { ToastContainer, ToastItem } from './components/Toast';
@@ -38,12 +39,13 @@ export default function App() {
   const [view, setView] = useState<AppView>('landing');
   const [activePetCode, setActivePetCode] = useState<string | null>(null);
   const [showNfcGate, setShowNfcGate] = useState(false);
-  const [scanSource, setScanSource] = useState<SightingSource>('nfc');
+  const [scanSource, setScanSource] = useState<SightingSource>('qr');
   const [finderEntrySource, setFinderEntrySource] = useState<SightingSource>('web');
   const [finderAutoFocus, setFinderAutoFocus] = useState(false);
   const [initialFinderFix, setInitialFinderFix] = useState<HighAccuracyFix | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [adModalOpen, setAdModalOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [lostAlerts, setLostAlerts] = useState<Pet[]>([]);
   const [loadingLostAlerts, setLoadingLostAlerts] = useState(false);
@@ -291,6 +293,7 @@ export default function App() {
                     onEnterFinder={() => navigateTo('finder')}
                     onOpenAuth={() => setAuthModalOpen(true)}
                     onOpenShare={() => setShareModalOpen(true)}
+                    onOpenAdvertising={() => setAdModalOpen(true)}
                     onNavigate={navigateTo}
                     onNotify={notify}
                   />
@@ -317,7 +320,6 @@ export default function App() {
                     onOpenAuth={() => setAuthModalOpen(true)}
                     onRefreshUser={handleRefreshUser}
                     onSimulateScan={(code, src) => openPetCard(code, src || 'qr', false)}
-                    onSimulateNfcEntry={() => navigateTo('finder', 'nfc')}
                     onNotify={notify}
                   />
                 </motion.div>
@@ -374,7 +376,7 @@ export default function App() {
                       className="w-16 h-16 mx-auto rounded-2xl shadow-md mb-4 object-cover"
                     />
                     <p className="text-xs font-medium text-[#D44A3A] mb-1.5">
-                      HUELLITAS · Collar detectado ({activePetCode})
+                      HUELLITAS · QR del collar ({activePetCode})
                     </p>
                     <h1 className="font-display text-3xl md:text-4xl font-semibold text-[#0E6E68] mb-2">
                       ¿Cómo ingresás a este collar?
@@ -393,7 +395,7 @@ export default function App() {
                     >
                       <div>
                         <div className="w-11 h-11 rounded-2xl bg-[#FFFBF6]/12 flex items-center justify-center mb-5">
-                          <SmartphoneNfc className="w-5 h-5 text-[#BCE6DF]" />
+                          <QrCode className="w-5 h-5 text-[#BCE6DF]" />
                         </div>
                         <h2 className="font-display text-2xl font-semibold mb-2">
                           Te Encontré
@@ -477,6 +479,13 @@ export default function App() {
           <ShareAppModal
             open={shareModalOpen}
             onClose={() => setShareModalOpen(false)}
+            onNotify={notify}
+          />
+
+          <PublicidadModal
+            open={adModalOpen}
+            currentUserUid={user?.uid || ''}
+            onClose={() => setAdModalOpen(false)}
             onNotify={notify}
           />
 

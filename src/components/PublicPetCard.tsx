@@ -77,7 +77,7 @@ type GeoState =
 
 export function PublicPetCard({
   petCode,
-  source = 'nfc',
+  source = 'qr',
   initialGpsFix = null,
   onBack,
   onNotify,
@@ -539,8 +539,6 @@ export function PublicPetCard({
             <span>
               {source === 'qr'
                 ? 'HUELLITAS · Ficha QR'
-                : source === 'nfc'
-                ? 'HUELLITAS · Ficha NFC'
                 : 'HUELLITAS · Ficha del collar'}
             </span>
             <span aria-hidden="true">·</span>

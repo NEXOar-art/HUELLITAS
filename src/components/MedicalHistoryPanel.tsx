@@ -516,7 +516,7 @@ export function MedicalHistoryPanel({
                 </div>
                 <div>
                   <p className="text-[11px] font-semibold text-[#14857C] mb-0.5">
-                    Ficha médica privada · Membresía activa
+                    Ficha médica privada · Acceso gratuito con tu cuenta
                   </p>
                   <h2 className="font-display text-2xl md:text-3xl font-semibold text-[#0E6E68]">
                     {activePet.name}

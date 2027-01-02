@@ -538,14 +538,14 @@ export function PetFormModal({
                     <p className="text-[11px] text-[#63564E] flex items-start gap-1.5 leading-snug">
                       <Lock className="w-3.5 h-3.5 text-[#D44A3A] shrink-0 mt-0.5" />
                       <span>
-                        Al guardar los datos de tu mascota se activa este QR preestablecido.{' '}
-                        <strong>Solo vos (rol «Soy Dueño»)</strong> podrás descargarlo para
-                        adherirlo en la parte de atrás del collar.
+                        Cargar la ficha y bajar tu QR es <strong>100% gratis</strong>. Al guardar
+                        los datos, <strong>solo vos (rol «Soy Dueño»)</strong> podrás descargarlo
+                        para ponerlo en tu propio collar.
                       </span>
                     </p>
                   </div>
 
-                  {/* Pre-established QR live preview (locked for download until saved) */}
+                  {/* Pre-established QR live preview (ready to download free after saving) */}
                   <div className="shrink-0 self-center sm:self-auto bg-white border border-[#9FD5CC] rounded-2xl p-2.5 text-center w-32">
                     {previewQrUrl ? (
                       <img
@@ -561,10 +561,10 @@ export function PetFormModal({
                       </div>
                     )}
                     <p className="text-[10px] font-semibold text-[#0E6E68] mt-1.5 leading-tight">
-                      {isEditing ? 'QR asignado' : 'QR preestablecido'}
+                      {isEditing ? 'QR asignado' : 'QR gratuito'}
                     </p>
                     <p className="text-[9px] text-[#63564E] leading-tight">
-                      {isEditing ? 'Listo en NFC y QR' : 'Se activa al guardar'}
+                      {isEditing ? 'Listo en tu QR' : 'Gratis al guardar'}
                     </p>
                   </div>
                 </div>
@@ -878,7 +878,7 @@ export function PetFormModal({
                   />
                 </div>
 
-                {/* Fixed private monthly membership contribution card (Soy Dueño only) */}
+                {/* Optional voluntary community donation card */}
                 <div className="pt-2">
                   <MembershipCard compact onNotify={onNotify} />
                 </div>

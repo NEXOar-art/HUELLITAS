@@ -1,16 +1,21 @@
-import { Check, Copy, HeartHandshake, Lock } from 'lucide-react';
+import { Check, Copy, HeartHandshake } from 'lucide-react';
 import { useState } from 'react';
 
 interface MembershipCardProps {
   onNotify?: (msg: string, tone?: 'success' | 'info' | 'warning') => void;
   compact?: boolean;
+  variant?: 'private' | 'public';
 }
 
 export const MEMBERSHIP_AMOUNT = '$ 5.000';
 export const MEMBERSHIP_ALIAS = 'luciaveronicag';
 export const MEMBERSHIP_CVU = '0000003100020253501840';
 
-export function MembershipCard({ onNotify, compact = false }: MembershipCardProps) {
+export function MembershipCard({
+  onNotify,
+  compact = false,
+  variant = 'private',
+}: MembershipCardProps) {
   const [copiedField, setCopiedField] = useState<'alias' | 'cvu' | null>(null);
 
   const handleCopy = async (field: 'alias' | 'cvu', value: string) => {
@@ -31,8 +36,8 @@ export function MembershipCard({ onNotify, compact = false }: MembershipCardProp
 
   return (
     <div
-      className={`rounded-2xl border border-[#F2C14E]/60 bg-gradient-to-br from-[#FFF8E8] via-[#FFFBF6] to-[#E0F4F1]/55 ${
-        compact ? 'p-4 space-y-3' : 'p-5 space-y-3.5'
+      className={`rounded-2xl border border-[#F2C14E]/70 bg-gradient-to-br from-[#FFF8E8] via-[#FFFBF6] to-[#E0F4F1]/55 ${
+        compact ? 'p-4 space-y-3' : 'p-5 md:p-6 space-y-4'
       }`}
     >
       <div className="flex items-start justify-between gap-3">
@@ -41,27 +46,29 @@ export function MembershipCard({ onNotify, compact = false }: MembershipCardProp
             <HeartHandshake className="w-4 h-4" />
           </div>
           <div>
-            <p className="text-[11px] font-semibold text-[#D44A3A] flex items-center gap-1">
-              <Lock className="w-3 h-3 shrink-0" />
-              <span>Solo visible en tu ficha privada · Soy Dueño</span>
+            <p className="text-[11px] font-semibold text-[#D44A3A]">
+              {variant === 'public'
+                ? 'Aporte voluntario · Proyecto comunitario abierto'
+                : 'Crear tu ficha y bajar tu QR es gratis · Aporte voluntario'}
             </p>
-            <h4 className="font-display text-base font-semibold text-[#0E6E68] leading-snug">
-              Membresía mensual · Red de búsqueda de mascotas
+            <h4 className="font-display text-base md:text-lg font-semibold text-[#0E6E68] leading-snug">
+              Donación comunitaria para la red de búsqueda
             </h4>
           </div>
         </div>
         <div className="text-right shrink-0">
-          <p className="font-display text-lg font-bold text-[#0E6E68] tabular-nums leading-none">
+          <p className="font-display text-lg md:text-xl font-bold text-[#0E6E68] tabular-nums leading-none">
             {MEMBERSHIP_AMOUNT}
           </p>
-          <p className="text-[10px] text-[#63564E] mt-0.5">pesos / mes</p>
+          <p className="text-[10px] text-[#63564E] mt-0.5">aporte sugerido</p>
         </div>
       </div>
 
       <p className="text-xs text-[#63564E] leading-relaxed">
-        Tu aporte mensual de <strong>{MEMBERSHIP_AMOUNT} pesos</strong> te integra a la{' '}
-        <strong>red de búsqueda de mascotas</strong> de HUELLITAS y ayuda a sostener la
-        plataforma activa para perros y gatos.
+        Usar HUELLITAS y descargar el QR para tu propio collar es{' '}
+        <strong>100% gratis</strong>. Si querés apoyar este proyecto tecnológico dedicado a la
+        búsqueda de todo tipo de mascotas (perros, gatos, loritos, tortugas, conejos y más), podés
+        realizar una donación voluntaria de <strong>{MEMBERSHIP_AMOUNT}</strong>.
       </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

@@ -360,6 +360,18 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidAdInquiry(data) {
+      return data.keys().hasAll(['id', 'businessName', 'whatsapp', 'idea', 'status', 'reporterUid', 'createdAt'])
+        && data.keys().hasOnly(['id', 'businessName', 'whatsapp', 'idea', 'status', 'reporterUid', 'createdAt'])
+        && isValidSecretId(data.id)
+        && isStr(data.businessName, 1, 100)
+        && isStr(data.whatsapp, 6, 40)
+        && isStr(data.idea, 10, 1000)
+        && data.status in ['new', 'contacted', 'archived']
+        && (data.reporterUid == '' || isValidId(data.reporterUid))
+        && data.createdAt is timestamp;
+    }
+
     // ---------------------------------------------------------
     // Users (Private owner profile)
     // ---------------------------------------------------------
@@ -802,6 +814,34 @@ service cloud.firestore {
           (existing().reporterUid != '' && existing().reporterUid == request.auth.uid)
           || isAdmin()
         );
+    }
+
+    // ---------------------------------------------------------
+    // AdInquiries (Advertising inquiries — public create, admin-only read/manage)
+    // ---------------------------------------------------------
+    match /adInquiries/{inquiryId} {
+      allow get: if isAdmin() && isValidSecretId(inquiryId);
+      allow list: if isAdmin();
+      allow create: if isValidSecretId(inquiryId)
+        && isValidAdInquiry(incoming())
+        && incoming().id == inquiryId
+        && incoming().status == 'new'
+        && incoming().createdAt == request.time
+        && (
+          (isSignedIn() && incoming().reporterUid == request.auth.uid)
+          || (!isSignedIn() && incoming().reporterUid == '')
+        );
+      allow update: if isAdmin()
+        && isValidSecretId(inquiryId)
+        && isValidAdInquiry(incoming())
+        && incoming().id == existing().id
+        && incoming().businessName == existing().businessName
+        && incoming().whatsapp == existing().whatsapp
+        && incoming().idea == existing().idea
+        && incoming().reporterUid == existing().reporterUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isAdmin() && isValidSecretId(inquiryId);
     }
   }
 }

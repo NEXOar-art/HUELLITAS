@@ -7,19 +7,18 @@ import {
   ExternalLink,
   Lock,
   Printer,
+  QrCode,
   ShieldCheck,
-  SmartphoneNfc,
   Sparkles,
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getOfficialCodeSerial, TOTAL_OFFICIAL_CODES } from '../lib/codes';
-import { isWebNfcSupported, writeUrlToNfcTag } from '../lib/nfc';
 import {
   generateCollarBackStickerDataUrl,
   generateOfficialQrDataUrl,
 } from '../lib/qrCollar';
-import { getNfcCollarUrl, getPublicPetUrl } from '../lib/utils';
+import { getPublicPetUrl } from '../lib/utils';
 import { CollarCode, Pet } from '../types';
 import { PawMark } from './PawMark';
 
@@ -31,9 +30,7 @@ interface NfcQrModalProps {
   collarCodesLoaded?: boolean;
   onClose: () => void;
   onActivateQr: (pet: Pet) => Promise<void>;
-  onNfcWritten: (petCode: string) => Promise<void>;
-  onSimulateScan: (petCode: string, source?: 'nfc' | 'qr') => void;
-  onSimulateNfcEntry: () => void;
+  onSimulateScan: (petCode: string, source?: 'qr') => void;
   onNotify: (msg: string, tone?: 'success' | 'info' | 'warning') => void;
 }
 
@@ -45,22 +42,17 @@ export function NfcQrModal({
   collarCodesLoaded = true,
   onClose,
   onActivateQr,
-  onNfcWritten,
   onSimulateScan,
-  onSimulateNfcEntry,
   onNotify,
 }: NfcQrModalProps) {
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [stickerDataUrl, setStickerDataUrl] = useState('');
   const [previewMode, setPreviewMode] = useState<'sticker' | 'qr'>('sticker');
   const [copiedQrUrl, setCopiedQrUrl] = useState(false);
-  const [copiedNfcUrl, setCopiedNfcUrl] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
-  const [writingNfc, setWritingNfc] = useState(false);
   const [activatingQr, setActivatingQr] = useState(false);
 
   const qrPetUrl = pet ? getPublicPetUrl(pet.petCode) : '';
-  const nfcCollarUrl = getNfcCollarUrl();
 
   const isAuthorizedOwner = Boolean(
     pet && currentUserUid && currentUserUid === pet.ownerId && emailVerified
@@ -129,17 +121,6 @@ export function NfcQrModal({
     }
   };
 
-  const handleCopyNfcUrl = async () => {
-    try {
-      await navigator.clipboard.writeText(nfcCollarUrl);
-      setCopiedNfcUrl(true);
-      onNotify('Enlace NFC de ingreso de código copiado.', 'success');
-      window.setTimeout(() => setCopiedNfcUrl(false), 2000);
-    } catch {
-      onNotify('No se pudo copiar automáticamente. Seleccionalo manualmente.', 'info');
-    }
-  };
-
   const handleCopyCode = async () => {
     if (!pet) return;
     try {
@@ -176,7 +157,7 @@ export function NfcQrModal({
     link.click();
     document.body.removeChild(link);
     onNotify(
-      `Sticker QR de ${pet.name} descargado. Recortalo por la línea punteada y adherilo atrás del collar.`,
+      `Sticker QR gratuito de ${pet.name} descargado. Imprimilo, recortalo y ponelo en tu propio collar.`,
       'success'
     );
   };
@@ -189,20 +170,7 @@ export function NfcQrModal({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    onNotify(`Código QR oficial de ${pet.name} descargado.`, 'success');
-  };
-
-  const handleWriteNfc = async () => {
-    if (!pet) return;
-    setWritingNfc(true);
-    const result = await writeUrlToNfcTag(nfcCollarUrl);
-    setWritingNfc(false);
-    if (result.ok) {
-      await onNfcWritten(pet.petCode);
-      onNotify(result.message, 'success');
-    } else {
-      onNotify(result.message, 'info');
-    }
+    onNotify(`Código QR gratuito de ${pet.name} descargado.`, 'success');
   };
 
   const activePreviewSrc = previewMode === 'sticker' ? stickerDataUrl || qrDataUrl : qrDataUrl;
@@ -228,10 +196,10 @@ export function NfcQrModal({
             <div className="no-print flex items-start justify-between gap-4 mb-6">
               <div>
                 <p className="text-xs font-medium text-[#14857C] mb-1">
-                  HUELLITAS · Collar inteligente NFC y QR oficial
+                  HUELLITAS · Código QR oficial gratuito
                 </p>
                 <h2 className="font-display text-2xl font-semibold text-[#0E6E68]">
-                  Identificación de {pet.name}
+                  QR para el collar de {pet.name}
                 </h2>
               </div>
               <button
@@ -259,7 +227,7 @@ export function NfcQrModal({
                   ) : isQrActive ? (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E0F4F1] text-[#0E6E68] text-[10px] font-semibold">
                       <CheckCircle2 className="w-3 h-3 text-[#14857C]" />
-                      <span>QR activo</span>
+                      <span>QR gratis activo</span>
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FFF0EC] text-[#B33628] text-[10px] font-semibold">
@@ -299,7 +267,7 @@ export function NfcQrModal({
                   <div className="relative">
                     <img
                       src={activePreviewSrc}
-                      alt={`QR oficial de ${pet.name} para la parte de atrás del collar`}
+                      alt={`QR oficial de ${pet.name} para tu propio collar`}
                       className={`w-52 h-52 mx-auto rounded-2xl border border-[#F8EFE4] transition-opacity ${
                         isQrActive || !collarCodesLoaded ? 'opacity-100' : 'opacity-40 grayscale'
                       }`}
@@ -331,8 +299,8 @@ export function NfcQrModal({
 
                 <p className="text-[11px] text-[#63564E] leading-snug">
                   {previewMode === 'sticker'
-                    ? 'Sticker circular listo para imprimir, recortar y adherir en la parte de atrás del collar.'
-                    : `QR preestablecido de alta precisión (nivel H) que abre directo la ficha de ${pet.name}.`}
+                    ? '100% gratis · Listo para imprimir, recortar y pegar en tu propio collar o chapita.'
+                    : `QR de alta precisión (nivel H) que abre directo la ficha de ${pet.name}.`}
                 </p>
 
                 {/* Owner-only activation & download controls */}
@@ -357,7 +325,7 @@ export function NfcQrModal({
                       <span>
                         {activatingQr
                           ? 'Activando QR oficial...'
-                          : 'Activar QR preestablecido ahora'}
+                          : 'Activar QR gratuito ahora'}
                       </span>
                     </button>
                   ) : (
@@ -392,27 +360,44 @@ export function NfcQrModal({
                   )}
                   <p className="text-[10px] text-[#63564E] flex items-center justify-center gap-1 pt-0.5">
                     <ShieldCheck className="w-3 h-3 text-[#14857C]" />
-                    <span>Descarga exclusiva del rol «Soy Dueño»</span>
+                    <span>Descarga gratuita exclusiva del rol «Soy Dueño»</span>
                   </p>
                 </div>
               </div>
 
-              {/* NFC Controls & Instructions */}
+              {/* QR Instructions & Direct Links */}
               <div className="no-print md:col-span-7 space-y-4">
+                {/* Free Banner */}
+                <div className="rounded-2xl bg-[#0E6E68] text-[#FFFBF6] p-5 flex items-start gap-3.5">
+                  <div className="w-10 h-10 rounded-xl bg-[#FFFBF6]/15 flex items-center justify-center shrink-0">
+                    <QrCode className="w-5 h-5 text-[#F2C14E]" />
+                  </div>
+                  <div>
+                    <h3 className="font-display text-lg font-semibold leading-snug">
+                      100% gratis · Usalo en tu propio collar
+                    </h3>
+                    <p className="text-xs text-[#BCE6DF] leading-relaxed mt-1">
+                      Al cargar la ficha de {pet.name} ya tenés tu código QR oficial listo para
+                      bajar, imprimir y adherir en la chapita o collar que elijas, sin costos ni
+                      chips especiales.
+                    </p>
+                  </div>
+                </div>
+
                 {/* Prominent Generated Collar Code */}
                 <div className="rounded-2xl bg-[#E0F4F1] border border-[#9FD5CC] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <p className="text-[11px] font-medium text-[#14857C]">
                       {serial > 0
-                        ? `Código oficial #${String(serial).padStart(4, '0')} de ${TOTAL_OFFICIAL_CODES.toLocaleString('es-AR')} para el collar`
-                        : 'Código único para grabar en el collar'}
+                        ? `Código oficial #${String(serial).padStart(4, '0')} de ${TOTAL_OFFICIAL_CODES.toLocaleString('es-AR')} para tu collar`
+                        : 'Código único para imprimir en tu collar'}
                     </p>
                     <p className="font-mono text-2xl font-bold tracking-wider text-[#0E6E68]">
                       {pet.petCode}
                     </p>
                     <p className="text-[11px] text-[#63564E] mt-1">
-                      Al ingresarlo en «Te Encontré» se abre la ficha de {pet.name}, su chat privado
-                      con cámara y tu contacto por WhatsApp.
+                      Quien lo escanee o lo ingrese en «Te Encontré» abrirá la ficha de {pet.name},
+                      su chat privado con cámara y tu contacto por WhatsApp.
                     </p>
                   </div>
                   <button
@@ -448,109 +433,38 @@ export function NfcQrModal({
                   </div>
                 </div>
 
-                {/* Write NFC Tag (opens code-entry page) */}
-                <div className="rounded-2xl bg-[#0E6E68] text-[#FFFBF6] p-5 space-y-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <h3 className="font-display text-lg font-semibold">
-                        Grabación NFC del collar
-                      </h3>
-                      <p className="text-xs text-[#BCE6DF]">
-                        Al apoyar el celular lleva a «Te Encontré» para ingresar el código del
-                        collar ({pet.petCode}).
-                      </p>
-                      <p className="text-[11px] text-[#BCE6DF]/80 mt-1">
-                        Grabaciones registradas:{' '}
-                        <span className="font-mono tabular-nums">{pet.nfcWritesCount}</span>
-                      </p>
-                    </div>
-                    <div className="relative shrink-0">
-                      {writingNfc && (
-                        <motion.span
-                          animate={{ scale: [1, 1.8], opacity: [0.6, 0] }}
-                          transition={{ duration: 1.2, repeat: Infinity }}
-                          className="absolute inset-0 rounded-full border border-[#BCE6DF]"
-                        />
-                      )}
-                      <div className="w-10 h-10 rounded-full bg-[#FFFBF6]/15 flex items-center justify-center">
-                        <SmartphoneNfc className="w-5 h-5" />
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      readOnly
-                      value={nfcCollarUrl}
-                      aria-label="Enlace para grabar en la etiqueta NFC"
-                      className="flex-1 h-9 px-3 rounded-xl border border-[#FFFBF6]/20 bg-[#FFFBF6]/10 font-mono text-[10px] text-[#FFFBF6] focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => void handleCopyNfcUrl()}
-                      className="h-9 px-3 rounded-xl bg-[#FFFBF6]/15 text-[#FFFBF6] hover:bg-[#FFFBF6]/25 transition-colors inline-flex items-center gap-1 text-[11px] font-medium shrink-0 cursor-pointer"
-                    >
-                      {copiedNfcUrl ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                      <span>{copiedNfcUrl ? 'Copiado' : 'Copiar'}</span>
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleWriteNfc()}
-                    disabled={writingNfc}
-                    className="w-full py-2.5 px-4 rounded-xl bg-[#FFFBF6] text-[#0E6E68] text-xs font-semibold hover:bg-[#F8EFE4] disabled:opacity-70 transition-colors cursor-pointer"
-                  >
-                    {writingNfc
-                      ? 'Acercá la etiqueta NFC ahora...'
-                      : isWebNfcSupported()
-                      ? 'Grabar enlace en etiqueta NFC ahora'
-                      : 'Grabar NFC (instrucciones / Android Chrome)'}
-                  </button>
-                </div>
-
                 {/* Instructions */}
                 <div className="rounded-2xl bg-[#F8EFE4]/70 border border-[#E8D9C8] p-4 space-y-2 text-xs text-[#26201D] leading-relaxed">
                   <p className="font-semibold text-[#0E6E68]">
-                    Cómo adherir el QR atrás del collar
+                    Cómo poner el QR en tu propio collar
                   </p>
                   <p>
-                    1. Descargá el <strong>sticker circular para collar (PNG)</strong> e imprimilo
-                    sobre papel autoadhesivo o vinilo resistente al agua.
+                    1. Descargá el <strong>sticker circular (PNG)</strong> o el{' '}
+                    <strong>solo QR (PNG)</strong> e imprimilo sobre papel autoadhesivo, vinilo o
+                    plastificalo para que resista la lluvia.
                   </p>
                   <p>
-                    2. Recortalo por la línea punteada y adherilo en la <strong>parte trasera de la
-                    medalla o collar</strong> de {pet.name}.
+                    2. Recortalo por la línea punteada y pegalo en la{' '}
+                    <strong>chapita o collar propio</strong> de {pet.name} (sirve para perros,
+                    gatos y cualquier mascota).
                   </p>
                   <p>
-                    3. Quien lo escanee abrirá directo la ficha de {pet.name} con su chat privado,
-                    cámara y GPS.
+                    3. Quien apunte la cámara de su celular abrirá directo la ficha de {pet.name}{' '}
+                    con tu WhatsApp, chat privado con cámara y GPS.
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onSimulateScan(pet.petCode, 'qr');
-                    }}
-                    className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-[#0E6E68] text-[#0E6E68] text-xs font-medium hover:bg-[#E0F4F1] transition-colors cursor-pointer"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    <span>Probar QR (ver ficha directo)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onSimulateNfcEntry();
-                    }}
-                    className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-[#E8D9C8] bg-white text-[#0E6E68] text-xs font-medium hover:bg-[#F8EFE4] transition-colors cursor-pointer"
-                  >
-                    <SmartphoneNfc className="w-3.5 h-3.5" />
-                    <span>Probar NFC (ingresar código)</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onSimulateScan(pet.petCode, 'qr');
+                  }}
+                  className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-[#0E6E68] text-[#0E6E68] text-xs font-semibold hover:bg-[#E0F4F1] transition-colors cursor-pointer"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Probar QR (ver ficha directo)</span>
+                </button>
               </div>
             </div>
           </motion.div>

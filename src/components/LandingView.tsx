@@ -11,18 +11,19 @@ import {
   ExternalLink,
   Lock,
   MapPin,
+  Megaphone,
   PlayCircle,
   QrCode,
   Radio,
   Search,
   Share2,
   ShieldCheck,
-  SmartphoneNfc,
   Sparkles,
 } from 'lucide-react';
 import { AppView, CommunityEvent, Pet } from '../types';
 import { CommunityAlertsMap } from './CommunityAlertsMap';
 import { Huellitas3DScene } from './Huellitas3DScene';
+import { MembershipCard } from './MembershipCard';
 import { AmbientPawTrail, PawMark } from './PawMark';
 import { PWAInstallButton } from './PWAInstallButton';
 import { SafeImage } from './SafeImage';
@@ -44,6 +45,7 @@ interface LandingViewProps {
   onEnterFinder: () => void;
   onOpenAuth: () => void;
   onOpenShare: () => void;
+  onOpenAdvertising: () => void;
   onNavigate: (view: AppView) => void;
   onNotify: (msg: string, tone?: 'success' | 'info' | 'warning') => void;
 }
@@ -63,6 +65,7 @@ export function LandingView({
   onEnterFinder,
   onOpenAuth,
   onOpenShare,
+  onOpenAdvertising,
   onNavigate,
   onNotify,
 }: LandingViewProps) {
@@ -136,9 +139,9 @@ export function LandingView({
 
             <p className="gsap-hero text-[15px] md:text-base text-[#63564E] leading-relaxed max-w-xl mb-6">
               Conectamos perros, gatos, loritos, tortugas, conejos y cualquier mascota perdida con
-              las personas que pueden ayudarla a regresar a casa. Gracias a la tecnología NFC, los
-              códigos QR y la geolocalización de alta precisión, encontrar a su familia es simple y
-              seguro.
+              las personas que pueden ayudarla a regresar a casa. Creá tu cuenta gratis, descargá
+              el código QR para poner en tu propio collar y aprovechá la geolocalización de alta
+              precisión.
             </p>
 
             {/* Exclusive blinking community alert icon — ONLY visible for signed-in account holders */}
@@ -189,7 +192,7 @@ export function LandingView({
                     <p className="text-[11px] text-[#63564E] mt-0.5">
                       {lostAlerts.length > 0
                         ? 'Tocá acá para verlas sobre el mapa y ayudar a encontrarlas'
-                        : 'Exclusivo de tu membresía · Tocá para abrir el mapa de red'}
+                        : 'Beneficio de tu cuenta gratuita · Tocá para abrir el mapa de red'}
                     </p>
                   </div>
                   <ArrowRight
@@ -258,6 +261,14 @@ export function LandingView({
                 <PlayCircle className="w-3.5 h-3.5 text-[#D44A3A]" />
                 <span>Ver video tutorial</span>
               </button>
+              <button
+                type="button"
+                onClick={onOpenAdvertising}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[#F4B8AE] bg-[#FFF0EC] text-[#B33628] text-xs font-semibold hover:bg-[#FFE4DC] transition-colors cursor-pointer"
+              >
+                <Megaphone className="w-3.5 h-3.5 text-[#D44A3A]" />
+                <span>Publicitá tu local</span>
+              </button>
             </div>
           </div>
 
@@ -275,14 +286,14 @@ export function LandingView({
               <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-4 text-[#FFFBF6]">
                 <div>
                   <p className="font-display text-lg font-medium">
-                    Collar inteligente NFC y QR
+                    Código QR gratuito para tu propio collar
                   </p>
                   <p className="text-xs text-[#FFFBF6]/90">
-                    Un solo acercamiento abre la ficha y registra el avistamiento con permiso.
+                    Un solo escaneo con la cámara abre la ficha y registra el avistamiento con permiso.
                   </p>
                 </div>
                 <div className="hidden sm:flex w-11 h-11 rounded-2xl bg-[#FFFBF6]/20 backdrop-blur-md items-center justify-center shrink-0 huellitas-float">
-                  <SmartphoneNfc className="w-5 h-5" />
+                  <QrCode className="w-5 h-5" />
                 </div>
               </div>
             </div>
@@ -314,18 +325,20 @@ export function LandingView({
               <div className="w-12 h-12 rounded-2xl bg-[#FFFBF6]/14 flex items-center justify-center mb-6 group-hover:scale-105 transition-transform">
                 <ShieldCheck className="w-6 h-6 text-[#F2C14E]" />
               </div>
-              <p className="text-xs font-medium text-[#BCE6DF] mb-2">Ingreso para propietarios</p>
+              <p className="text-xs font-medium text-[#BCE6DF] mb-2">
+                Ingreso gratuito para propietarios
+              </p>
               <h3 className="font-display text-3xl font-semibold mb-3">
                 Soy Dueño
               </h3>
               <p className="text-sm text-[#FFFBF6]/85 leading-relaxed max-w-md mb-6">
-                Registrá tus mascotas, subí sus fotografías, generá su código único, grabá la
-                etiqueta NFC, descargá el código QR y consultá el mapa privado exacto de cada
-                avistamiento.
+                Registrá tus mascotas gratis, subí sus fotografías, descargá tu propio código QR
+                listo para poner en el collar que elijas y consultá el mapa privado exacto de
+                cada avistamiento.
               </p>
               <ul className="space-y-2 text-xs text-[#E0F4F1] mb-8">
+                <li>· Ficha y descarga del QR 100% gratis para tu propio collar</li>
                 <li>· Historial médico con fecha, hora, veterinaria y profesional</li>
-                <li>· Alertas comunitarias en vivo sobre el mapa para miembros</li>
                 <li>· Ubicación GPS exacta y chat privado con quien la encuentre</li>
               </ul>
             </div>
@@ -353,15 +366,15 @@ export function LandingView({
           >
             <div className="relative z-10">
               <div className="w-12 h-12 rounded-2xl bg-[#FFF0EC] text-[#D44A3A] flex items-center justify-center mb-6 group-hover:scale-105 transition-transform">
-                <SmartphoneNfc className="w-6 h-6" />
+                <QrCode className="w-6 h-6" />
               </div>
               <p className="text-xs font-medium text-[#D44A3A] mb-2">Ingreso solidario sin registro</p>
               <h3 className="font-display text-3xl font-semibold text-[#0E6E68] mb-3">
                 Te Encontré
               </h3>
               <p className="text-sm text-[#63564E] leading-relaxed max-w-md mb-6">
-                ¿Encontraste una mascota con collar HUELLITAS? Escaneá su etiqueta NFC, ingresá
-                su código único o explorá las alertas activas para avisar a su familia en
+                ¿Encontraste una mascota con collar HUELLITAS? Escaneá su código QR con la cámara,
+                ingresá su código único o explorá las alertas activas para avisar a su familia en
                 segundos.
               </p>
               <ul className="space-y-2 text-xs text-[#63564E] mb-8">
@@ -418,12 +431,12 @@ export function LandingView({
               Tecnología pensada para durar y emocionar
             </p>
             <h2 className="font-display text-3xl md:text-4xl font-semibold text-[#0E6E68] leading-tight mb-4">
-              Conocé la medalla inteligente y su chip NFC en 3D
+              Conocé la medalla 3D con el espacio para tu QR gratuito
             </h2>
             <p className="text-sm md:text-[15px] text-[#63564E] leading-relaxed mb-6">
-              Observá en rotación continua cada componente del collar: su cara frontal, el código QR
-              trasero, el despiece automático que descubre el chip NFC con su antena de cobre en el
-              interior y el reensamblado suave en sus colores oficiales: Logo, Amarillo y Naranja.
+              Observá en rotación continua la medalla y cómo se despega la placa trasera que marca
+              exactamente dónde va tu código QR gratuito. Sin chips ni costos extra: cargás la
+              ficha, descargás el QR y lo ponés en el collar que ya usa tu mascota.
             </p>
             <div className="space-y-4 mb-8">
               <div className="flex items-start gap-3.5">
@@ -431,9 +444,9 @@ export function LandingView({
                   <Sparkles className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-semibold text-[#26201D]">Lectura NFC y QR instantánea</h3>
+                  <h3 className="text-sm font-semibold text-[#26201D]">Lectura QR instantánea</h3>
                   <p className="text-xs text-[#63564E] leading-relaxed">
-                    Sin apps extra: cualquier celular abre la ficha protegida en un segundo.
+                    Sin apps extra: cualquier celular abre la ficha protegida apuntando la cámara.
                   </p>
                 </div>
               </div>
@@ -497,8 +510,8 @@ export function LandingView({
                 num: '01.',
                 icon: QrCode,
                 accentBg: 'bg-[#FFF0EC] text-[#D44A3A]',
-                title: 'Identificación única NFC y QR',
-                desc: 'Cada mascota recibe un código irrepetible y una URL pública lista para grabar en su collar NFC o imprimir como código QR.',
+                title: 'Código QR gratuito para tu propio collar',
+                desc: 'Al cargar la ficha gratis recibís un código irrepetible y tu QR listo para descargar, imprimir y poner en el collar que elijas.',
               },
               {
                 num: '02.',
@@ -560,7 +573,7 @@ export function LandingView({
                   Ayudar sin complicaciones
                 </h3>
                 <p className="text-sm text-[#63564E] leading-relaxed">
-                  Al abrir la ficha pública NFC aparecen al instante la fotografía, los
+                  Al escanear el código QR del collar aparecen al instante la fotografía, los
                   cuidados necesarios y el contacto autorizado por su familia.
                 </p>
               </div>
@@ -630,9 +643,9 @@ export function LandingView({
             </h3>
             <p className="text-sm md:text-[15px] text-[#63564E] leading-relaxed mb-6">
               Los gatos curiosos pueden alejarse de un balcón o una puerta abierta en segundos.
-              Con su medalla liviana NFC y QR, cualquier vecino escanea el collar, accede a sus
-              cuidados sin ver tus datos privados y te envía el punto GPS exacto para que vuelva
-              a tus brazos.
+              Con su código QR gratuito en el collar que prefieras, cualquier vecino lo escanea,
+              accede a sus cuidados sin ver tus datos privados y te envía el punto GPS exacto para
+              que vuelva a tus brazos.
             </p>
             <div className="flex flex-wrap items-center gap-4">
               <button
@@ -889,6 +902,42 @@ export function LandingView({
         </div>
       </section>
 
+      {/* COMMUNITY DONATION ($5.000) & ADVERTISING SECTION */}
+      <section id="comunidad-y-publicidad" className="max-w-7xl mx-auto px-5 md:px-8 pb-20 scroll-mt-24">
+        <div className="gsap-reveal grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          <div className="lg:col-span-7 flex flex-col">
+            <MembershipCard variant="public" onNotify={onNotify} />
+          </div>
+
+          <div className="lg:col-span-5 rounded-2xl border border-[#F4B8AE] bg-gradient-to-br from-[#FFF0EC] via-[#FFFBF6] to-[#F8EFE4] p-5 md:p-6 flex flex-col justify-between gap-4">
+            <div className="space-y-2.5">
+              <div className="w-10 h-10 rounded-xl bg-white border border-[#F4B8AE] text-[#D44A3A] flex items-center justify-center">
+                <Megaphone className="w-5 h-5" />
+              </div>
+              <p className="text-[11px] font-semibold text-[#D44A3A]">
+                Espacio para comercios y veterinarias
+              </p>
+              <h3 className="font-display text-xl md:text-2xl font-semibold text-[#0E6E68] leading-snug">
+                Publicitá en HUELLITAS
+              </h3>
+              <p className="text-xs sm:text-sm text-[#63564E] leading-relaxed">
+                ¿Tenés un pet shop, veterinaria, guardería o emprendimiento? Contanos tu idea para
+                llegar a toda la comunidad y ayudar a sostener esta plataforma gratuita de búsqueda
+                de mascotas.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenAdvertising}
+              className="huellitas-coral-btn w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl text-[#FFFBF6] text-sm font-semibold transition-transform hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
+            >
+              <Megaphone className="w-4 h-4" />
+              <span>Quiero publicitar mi local</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
       {/* QUIET FOOTER */}
       <footer className="no-print border-t border-[#E8D9C8] bg-[#FFFBF6] pt-10 pb-24 md:pb-10">
         <div className="max-w-7xl mx-auto px-5 md:px-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
@@ -934,6 +983,13 @@ export function LandingView({
               className="hover:text-[#0E6E68] transition-colors cursor-pointer"
             >
               Video tutorial
+            </button>
+            <button
+              type="button"
+              onClick={onOpenAdvertising}
+              className="hover:text-[#0E6E68] font-medium text-[#D44A3A] transition-colors cursor-pointer"
+            >
+              Publicidad
             </button>
             <button
               type="button"

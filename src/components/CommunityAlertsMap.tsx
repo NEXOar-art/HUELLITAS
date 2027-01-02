@@ -704,7 +704,7 @@ export function CommunityAlertsMap({
     subtitle ||
     (isSignedIn
       ? 'Publicá en un click alertas con foto de perros, gatos, loritos, tortugas, conejos u otras mascotas para que toda la comunidad los vea en el mapa al instante.'
-      : 'Abierto a todos, con o sin membresía: publicá en un click un avistamiento con foto de cualquier mascota (perro, gato, lorito, tortuga, conejo y más) para ayudar a que vuelva a casa.');
+      : 'Abierto a todos, con o sin cuenta: publicá en un click un avistamiento con foto de cualquier mascota (perro, gato, lorito, tortuga, conejo y más) para ayudar a que vuelva a casa.');
 
   const isLoadingFeed = loadingEvents || (isSignedIn && loading);
 
@@ -729,7 +729,7 @@ export function CommunityAlertsMap({
                 }`}
               />
             </span>
-            <span>Mapa abierto a toda la comunidad · Con o sin membresía</span>
+            <span>Mapa abierto a toda la comunidad · Con o sin cuenta</span>
           </div>
           <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#0E6E68] mb-1.5 text-balance">
             {title}
@@ -784,7 +784,7 @@ export function CommunityAlertsMap({
             </p>
             <p className="text-xs text-[#63564E] mt-1 leading-relaxed">
               Tocá un botón para sacar la foto del avistamiento y dejarla visible sobre el mapa para
-              todas las personas, tengan o no membresía.
+              todas las personas, tengan o no cuenta.
             </p>
           </div>
 
@@ -1253,7 +1253,7 @@ export function CommunityAlertsMap({
                         : 'Perro Perdido'}
                     </h3>
                     <p className="text-[11px] text-[#63564E]">
-                      Visible en el mapa para todos, con o sin membresía
+                      Visible en el mapa para todos, con o sin cuenta
                     </p>
                   </div>
                 </div>

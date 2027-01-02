@@ -97,8 +97,7 @@ interface OwnerDashboardProps {
   loadingCommunityEvents: boolean;
   onOpenAuth: () => void;
   onRefreshUser: () => Promise<void>;
-  onSimulateScan: (petCode: string, source?: 'nfc' | 'qr') => void;
-  onSimulateNfcEntry: () => void;
+  onSimulateScan: (petCode: string, source?: 'qr') => void;
   onNotify: (msg: string, tone?: 'success' | 'info' | 'warning') => void;
 }
 
@@ -116,7 +115,6 @@ export function OwnerDashboard({
   onOpenAuth,
   onRefreshUser,
   onSimulateScan,
-  onSimulateNfcEntry,
   onNotify,
 }: OwnerDashboardProps) {
   const [tab, setTab] = useState<OwnerTab>('pets');
@@ -588,7 +586,7 @@ export function OwnerDashboard({
         }));
         setNfcPet(createdPet);
         onNotify(
-          `¡QR oficial activado para ${payload.name} (${payload.petCode})! Ya podés descargarlo para el collar.`,
+          `¡Listo! La ficha de ${payload.name} (${payload.petCode}) es gratis y tu QR ya está listo para descargar y poner en tu propio collar.`,
           'success'
         );
       }
@@ -750,20 +748,6 @@ export function OwnerDashboard({
       } catch {
         onNotify('No pudimos activar el QR oficial. Revisá tu conexión.', 'warning');
       }
-    }
-  };
-
-  const handleIncrementNfcWrite = async (petCode: string) => {
-    if (!requireVerifiedEmail()) return;
-    const target = pets.find((p) => p.petCode === petCode);
-    if (!target) return;
-    try {
-      await updateDoc(doc(db, 'pets', petCode), {
-        nfcWritesCount: (target.nfcWritesCount || 0) + 1,
-        updatedAt: serverTimestamp(),
-      });
-    } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `pets/${petCode}`);
     }
   };
 
@@ -979,7 +963,7 @@ export function OwnerDashboard({
     [chatThreads]
   );
   const lostCount = pets.filter((p) => p.status === 'lost').length;
-  const totalNfcWrites = pets.reduce((acc, p) => acc + (p.nfcWritesCount || 0), 0);
+  const activeQrCount = pets.filter((p) => collarCodesMap[p.petCode]?.qrActivated).length;
 
   const filteredSightings = useMemo(() => {
     const byPet =
@@ -1131,8 +1115,8 @@ export function OwnerDashboard({
               Protegé cada paseo de tu mascota
             </h1>
             <p className="text-sm text-[#63564E] leading-relaxed mb-7">
-              Ingresá o creá tu cuenta con Google o con tu correo y contraseña para registrar tus
-              mascotas, generar su código QR directo a la ficha, configurar el collar NFC y
+              Creá tu cuenta gratis con Google o con tu correo y contraseña para cargar la ficha de
+              tus mascotas, descargar tu propio código QR para poner en el collar que elijas y
               consultar el mapa privado exacto de avistamientos.
             </p>
             <div className="flex flex-wrap gap-3">
@@ -1241,7 +1225,7 @@ export function OwnerDashboard({
           { label: 'Mascotas registradas', value: pets.length },
           { label: 'Alertas activas', value: lostCount, alert: lostCount > 0 },
           { label: 'Avistamientos sin leer', value: unreadCount, alert: unreadCount > 0 },
-          { label: 'Grabaciones NFC', value: totalNfcWrites },
+          { label: 'QR activos', value: activeQrCount },
         ].map((metric) => (
           <div
             key={metric.label}
@@ -1331,8 +1315,8 @@ export function OwnerDashboard({
                   Todavía no registraste mascotas
                 </h2>
                 <p className="text-sm text-[#63564E] max-w-md mx-auto mb-7">
-                  Creá la primera ficha en HUELLITAS para obtener su código único, código QR y
-                  enlace listo para grabar en su collar NFC.
+                  Creá la primera ficha 100% gratis en HUELLITAS para descargar tu código QR y
+                  ponerlo en tu propio collar.
                 </p>
                 <div className="flex flex-wrap justify-center gap-3">
                   <button
@@ -1464,7 +1448,7 @@ export function OwnerDashboard({
                             className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#E0F4F1] text-[#0E6E68] text-xs font-medium hover:bg-[#BCE6DF] cursor-pointer"
                           >
                             <QrCode className="w-3.5 h-3.5" />
-                            <span>NFC y QR</span>
+                            <span>Descargar QR</span>
                           </button>
                           <button
                             type="button"
@@ -1959,9 +1943,7 @@ export function OwnerDashboard({
         collarCodesLoaded={collarCodesLoaded}
         onClose={() => setNfcPet(null)}
         onActivateQr={handleActivateQr}
-        onNfcWritten={handleIncrementNfcWrite}
         onSimulateScan={onSimulateScan}
-        onSimulateNfcEntry={onSimulateNfcEntry}
         onNotify={onNotify}
       />
 
@@ -1986,7 +1968,7 @@ export function OwnerDashboard({
                 Eliminar a {confirmDeletePet.name}
               </h3>
               <p className="text-sm text-[#63564E] leading-relaxed mb-6">
-                Se borrará su ficha pública NFC y su información privada. Esta acción no se
+                Se borrará su ficha pública QR y su información privada. Esta acción no se
                 puede deshacer.
               </p>
               <div className="flex justify-end gap-2.5">

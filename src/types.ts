@@ -204,6 +204,18 @@ export const OTHER_PET_QUICK_LABELS = [
   'Otra mascota perdida',
 ] as const;
 
+export type AdInquiryStatus = 'new' | 'contacted' | 'archived';
+
+export interface AdInquiry {
+  id: string;
+  businessName: string;
+  whatsapp: string;
+  idea: string;
+  status: AdInquiryStatus;
+  reporterUid: string;
+  createdAt?: Timestamp | null;
+}
+
 // Validation limits synced verbatim with firebase-blueprint.json & firestore.rules
 export const FIELD_LIMITS = {
   displayName: 80,
@@ -247,6 +259,9 @@ export const FIELD_LIMITS = {
   communityEventLabel: 40,
   communityEventNote: 240,
   communityReporterName: 60,
+  adBusinessName: 100,
+  adWhatsapp: 40,
+  adIdea: 1000,
 } as const;
 
 export const MEDICAL_DATE_REGEX = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;

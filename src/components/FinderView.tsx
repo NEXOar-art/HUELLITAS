@@ -6,8 +6,8 @@ import {
   Crosshair,
   MapPin,
   MessageCircle,
+  QrCode,
   Search,
-  SmartphoneNfc,
   Sparkles,
 } from 'lucide-react';
 import { FormEvent, useEffect, useRef, useState } from 'react';
@@ -24,7 +24,6 @@ import {
   ResolvedAddress,
   reverseGeocodeAddress,
 } from '../lib/geocoding';
-import { isWebNfcSupported, startNfcScan } from '../lib/nfc';
 import {
   DEMO_PET_CODE,
   isValidPetCodeFormat,
@@ -55,8 +54,6 @@ export function FinderView({
 }: FinderViewProps) {
   const [codeInput, setCodeInput] = useState('');
   const [codeError, setCodeError] = useState('');
-  const [scanningNfc, setScanningNfc] = useState(false);
-  const scanAbortRef = useRef<AbortController | null>(null);
   const gpsAbortRef = useRef<AbortController | null>(null);
   const codeInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -117,7 +114,6 @@ export function FinderView({
     void loadLostPets();
     return () => {
       cancelled = true;
-      scanAbortRef.current?.abort();
       gpsAbortRef.current?.abort();
       geocodeAbortRef.current?.abort();
     };
@@ -260,60 +256,7 @@ export function FinderView({
       return;
     }
     setCodeError('');
-    onOpenPetCode(normalized, entrySource === 'nfc' ? 'nfc' : 'web', phoneFix);
-  };
-
-  const handleToggleNfcScan = () => {
-    if (scanningNfc) {
-      scanAbortRef.current?.abort();
-      scanAbortRef.current = null;
-      setScanningNfc(false);
-      return;
-    }
-
-    if (!isWebNfcSupported()) {
-      onNotify(
-        'Tu navegador no permite lectura NFC directa. Acercá el collar con la pantalla desbloqueada o escribí el código.',
-        'info'
-      );
-      return;
-    }
-
-    setScanningNfc(true);
-    const controller = startNfcScan(
-      (rawUrl) => {
-        setScanningNfc(false);
-        const match = rawUrl.match(/\/mascota\/([^/?#]+)/i);
-        let extracted = '';
-        if (match && match[1]) {
-          extracted = normalizePetCode(match[1]);
-        } else if (rawUrl.includes('mascota=')) {
-          try {
-            const parsed = new URL(rawUrl);
-            extracted = normalizePetCode(parsed.searchParams.get('mascota') || '');
-          } catch {
-            extracted = '';
-          }
-        } else {
-          const maybeCode = normalizePetCode(rawUrl);
-          if (isValidPetCodeFormat(maybeCode)) {
-            extracted = maybeCode;
-          }
-        }
-        if (isValidPetCodeFormat(extracted)) {
-          onNotify('Etiqueta HUELLITAS detectada.', 'success');
-          onOpenPetCode(extracted, 'nfc', phoneFix);
-        } else {
-          onNotify('Collar NFC detectado. Ingresá el código impreso en el collar para abrir la ficha.', 'info');
-          codeInputRef.current?.focus();
-        }
-      },
-      (msg) => {
-        setScanningNfc(false);
-        onNotify(msg, 'warning');
-      }
-    );
-    scanAbortRef.current = controller;
+    onOpenPetCode(normalized, entrySource === 'qr' ? 'qr' : 'web', phoneFix);
   };
 
   const filteredLost =
@@ -332,19 +275,15 @@ export function FinderView({
       >
         <div className="lg:col-span-7 bg-[#F8EFE4] border border-[#E8D9C8] rounded-[2rem] p-7 md:p-10 flex flex-col justify-center">
           <p className="text-xs font-medium text-[#14857C] mb-2">
-            {entrySource === 'nfc'
-              ? 'Collar NFC detectado · Ingresá el código del collar'
-              : 'Ingreso «Te Encontré» · Sin necesidad de iniciar sesión'}
+            Ingreso «Te Encontré» · Sin necesidad de iniciar sesión
           </p>
           <h1 className="font-display text-3xl md:text-4xl font-semibold text-[#0E6E68] mb-3">
-            {entrySource === 'nfc'
-              ? 'Escribí el código impreso en el collar'
-              : 'Gracias por detenerte a ayudar'}
+            Gracias por detenerte a ayudar
           </h1>
           <p className="text-sm md:text-base text-[#63564E] leading-relaxed mb-7 max-w-xl">
-            {entrySource === 'nfc'
-              ? 'Ingresá el código alfanumérico grabado en la medalla para abrir al instante la ficha con todos los datos de la mascota, el contacto por WhatsApp y el mapa.'
-              : 'Acercá tu teléfono al collar NFC, escaneá el código QR o ingresá el código impreso. Al abrir su ficha, HUELLITAS te pedirá permiso para compartir la ubicación del avistamiento.'}
+            Escaneá el código QR del collar con la cámara de tu celular o ingresá el código
+            impreso. Al abrir su ficha, HUELLITAS te pedirá permiso para compartir la ubicación
+            del avistamiento.
           </p>
 
           <form onSubmit={handleSubmitCode} className="space-y-3">
@@ -578,57 +517,36 @@ export function FinderView({
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <button
               type="button"
-              onClick={() => onOpenPetCode(DEMO_PET_CODE, 'nfc', phoneFix)}
+              onClick={() => onOpenPetCode(DEMO_PET_CODE, 'qr', phoneFix)}
               className="inline-flex items-center gap-2 text-xs font-medium text-[#0E6E68] hover:text-[#14857C] underline underline-offset-4 transition-colors cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Probar simulación NFC interactiva (DEMO-LUNA)</span>
+              <span>Probar ficha de ejemplo con QR (DEMO-LUNA)</span>
             </button>
           </div>
         </div>
 
-        {/* Animated NFC Scanner Card */}
+        {/* QR Scan Instructions Card */}
         <div className="lg:col-span-5 bg-[#0E6E68] text-[#FFFBF6] rounded-[2rem] p-8 flex flex-col items-center justify-center text-center relative overflow-hidden">
-          <div className="relative w-32 h-32 flex items-center justify-center mb-5">
-            {scanningNfc && (
-              <>
-                <motion.span
-                  animate={{ scale: [1, 1.9], opacity: [0.55, 0] }}
-                  transition={{ duration: 1.8, repeat: Infinity, ease: 'easeOut' }}
-                  className="absolute inset-0 rounded-full border border-[#BCE6DF]"
-                />
-                <motion.span
-                  animate={{ scale: [1, 1.5], opacity: [0.65, 0] }}
-                  transition={{ duration: 1.8, repeat: Infinity, ease: 'easeOut', delay: 0.45 }}
-                  className="absolute inset-0 rounded-full border border-[#BCE6DF]"
-                />
-              </>
-            )}
-            <motion.button
-              type="button"
-              onClick={handleToggleNfcScan}
-              whileTap={{ scale: 0.94 }}
-              className="relative z-10 w-24 h-24 rounded-full bg-[#FFFBF6]/12 border border-[#FFFBF6]/25 flex items-center justify-center hover:bg-[#FFFBF6]/20 transition-colors cursor-pointer"
-              aria-label={scanningNfc ? 'Detener lectura NFC' : 'Activar lector NFC'}
-            >
-              <SmartphoneNfc className="w-10 h-10 text-[#FFFBF6]" />
-            </motion.button>
+          <div className="relative w-28 h-28 flex items-center justify-center mb-5">
+            <div className="w-24 h-24 rounded-3xl bg-[#FFFBF6]/12 border border-[#FFFBF6]/25 flex items-center justify-center">
+              <QrCode className="w-11 h-11 text-[#FFFBF6]" />
+            </div>
           </div>
 
           <h2 className="font-display text-2xl font-semibold mb-2">
-            {scanningNfc ? 'Escuchando etiqueta NFC...' : 'Lector NFC directo'}
+            Escaneá el QR del collar
           </h2>
           <p className="text-xs text-[#BCE6DF] max-w-xs leading-relaxed mb-5">
-            {scanningNfc
-              ? 'Acercá la parte trasera de tu teléfono al collar HUELLITAS.'
-              : 'Disponible en Android con Chrome. En iPhone o escritorio, acercá el collar al lector nativo o escribí el código.'}
+            Abrí la cámara de cualquier celular, apuntá al código QR pegado en el collar y entrá
+            directo a la ficha de la mascota. Si el QR está desgastado, escribí el código impreso.
           </p>
           <button
             type="button"
-            onClick={handleToggleNfcScan}
-            className="px-5 py-2.5 rounded-xl bg-[#FFFBF6] text-[#0E6E68] text-xs font-medium hover:bg-[#F8EFE4] transition-colors cursor-pointer"
+            onClick={() => onOpenPetCode(DEMO_PET_CODE, 'qr', phoneFix)}
+            className="px-5 py-2.5 rounded-xl bg-[#FFFBF6] text-[#0E6E68] text-xs font-semibold hover:bg-[#F8EFE4] transition-colors cursor-pointer"
           >
-            {scanningNfc ? 'Cancelar escaneo' : 'Activar lector NFC'}
+            Probar ficha de ejemplo (DEMO-LUNA)
           </button>
         </div>
       </motion.div>
@@ -692,10 +610,10 @@ export function FinderView({
             </p>
             <button
               type="button"
-              onClick={() => onOpenPetCode(DEMO_PET_CODE, 'nfc')}
+              onClick={() => onOpenPetCode(DEMO_PET_CODE, 'qr')}
               className="px-5 py-2.5 rounded-xl bg-[#0E6E68] text-[#FFFBF6] text-sm font-medium hover:bg-[#0A5652] transition-colors cursor-pointer"
             >
-              Ver ejemplo interactivo de ficha NFC
+              Ver ejemplo interactivo de ficha QR
             </button>
           </div>
         ) : (

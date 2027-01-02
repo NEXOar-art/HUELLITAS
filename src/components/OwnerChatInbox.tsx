@@ -310,9 +310,9 @@ export function OwnerChatInbox({
           Todavía no hay chats privados
         </h2>
         <p className="text-sm text-[#63564E] max-w-md mx-auto leading-relaxed">
-          Cuando alguien encuentre a tu mascota desde «Te Encontré», escanee su QR o acerque el
-          collar NFC, podrá enviarte mensajes, fotos sacadas con la cámara y su ubicación exacta
-          aquí mismo en privado.
+          Cuando alguien encuentre a tu mascota desde «Te Encontré» o escanee el código QR de su
+          collar, podrá enviarte mensajes, fotos sacadas con la cámara y su ubicación exacta aquí
+          mismo en privado.
         </p>
       </div>
     );

@@ -6,10 +6,12 @@ import {
   ArrowRight,
   BellRing,
   BookOpen,
+  CheckCircle2,
   Download,
   ExternalLink,
   Lock,
   MapPin,
+  PlayCircle,
   QrCode,
   Radio,
   Search,
@@ -119,7 +121,7 @@ export function LandingView({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
           {/* Left Copy Column */}
           <div className="lg:col-span-6 flex flex-col justify-center">
-            <h1 className="gsap-hero font-display text-[clamp(2.1rem,4.4vw,3.45rem)] font-semibold tracking-tight leading-[1.06] text-[#0E6E68] flex items-center gap-3.5 mb-3">
+            <h1 className="gsap-hero font-display text-[clamp(1.75rem,4.4vw,3.45rem)] font-semibold tracking-tight leading-[1.08] text-[#0E6E68] flex items-center gap-3 sm:gap-3.5 mb-3">
               <img
                 src="/pwa-192x192.png"
                 alt="Logo HUELLITAS APP THREE"
@@ -200,7 +202,7 @@ export function LandingView({
             )}
 
             {/* Primary Hero Actions */}
-            <div className="gsap-hero flex flex-wrap items-center gap-3 mb-5">
+            <div className="gsap-hero flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 mb-5">
               <motion.button
                 type="button"
                 whileHover={{ y: -2, scale: 1.015 }}
@@ -243,6 +245,18 @@ export function LandingView({
               >
                 <Share2 className="w-3.5 h-3.5 text-[#D44A3A]" />
                 <span>Compartir app y QR</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  document
+                    .getElementById('video-tutorial')
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[#E8D9C8] bg-white/90 text-[#0E6E68] text-xs font-medium hover:bg-[#F8EFE4] transition-colors cursor-pointer"
+              >
+                <PlayCircle className="w-3.5 h-3.5 text-[#D44A3A]" />
+                <span>Ver video tutorial</span>
               </button>
             </div>
           </div>
@@ -726,6 +740,86 @@ export function LandingView({
         </div>
       </section>
 
+      {/* EMBEDDED VIDEO TUTORIAL (YOUTUBE SHORT) */}
+      <section id="video-tutorial" className="max-w-7xl mx-auto px-5 md:px-8 pb-20 scroll-mt-24">
+        <div className="gsap-reveal rounded-[2rem] border border-[#E8D9C8] bg-white p-6 sm:p-8 lg:p-10 shadow-[0_18px_45px_-28px_rgba(38,32,29,0.22)] overflow-hidden relative">
+          <div className="absolute top-0 left-0 right-0 h-1.5 huellitas-logo-gradient" />
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+            <div className="lg:col-span-5 flex justify-center">
+              <div className="w-full max-w-[300px] sm:max-w-[320px] rounded-[1.85rem] p-2 bg-[#F8EFE4] border border-[#E8D9C8] shadow-[0_22px_50px_-24px_rgba(14,110,104,0.35)]">
+                <div className="relative w-full aspect-[9/16] rounded-[1.4rem] overflow-hidden bg-[#1B1715]">
+                  <iframe
+                    src="https://www.youtube-nocookie.com/embed/U6t10kOlEwE?rel=0&modestbranding=1"
+                    title="Video tutorial de HUELLITAS APP THREE"
+                    loading="lazy"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    allowFullScreen
+                    className="w-full h-full border-0"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7 text-center lg:text-left flex flex-col items-center lg:items-start">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFF0EC] border border-[#F4B8AE]/70 text-xs font-semibold text-[#D44A3A] mb-4">
+                <PlayCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>Video tutorial · Consultalo cuando lo necesites</span>
+              </div>
+
+              <h2 className="font-display text-2xl sm:text-3xl md:text-4xl font-semibold text-[#0E6E68] leading-tight mb-3 text-balance">
+                Aprendé a usar HUELLITAS en un minuto
+              </h2>
+
+              <p className="text-sm md:text-[15px] text-[#63564E] leading-relaxed max-w-xl mb-6">
+                Dejamos este video corto siempre a mano para que puedas repasarlo desde tu celular
+                o computadora cuando quieras registrar una mascota, compartir una alerta o guiar a
+                otra persona en la red solidaria.
+              </p>
+
+              <ul className="w-full max-w-xl space-y-2.5 text-left text-sm text-[#26201D] mb-7">
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-[#0E6E68] shrink-0 mt-0.5" />
+                  <span>Paso a paso visual pensado para verlo rápido en formato vertical.</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-[#0E6E68] shrink-0 mt-0.5" />
+                  <span>Disponible para todos los usuarios, tengan o no cuenta iniciada.</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-[#0E6E68] shrink-0 mt-0.5" />
+                  <span>Si tu navegador bloquea el reproductor, podés abrirlo directo en YouTube.</span>
+                </li>
+              </ul>
+
+              <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center lg:justify-start gap-3 w-full sm:w-auto">
+                <a
+                  href="https://youtube.com/shorts/U6t10kOlEwE?feature=share"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="huellitas-coral-btn inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl text-[#FFFBF6] text-sm font-semibold whitespace-nowrap shrink-0 transition-transform hover:-translate-y-0.5 active:scale-[0.98]"
+                >
+                  <ExternalLink className="w-4 h-4" />
+                  <span>Abrir en YouTube</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    document
+                      .getElementById('alertas-comunitarias')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-[#E0F4F1] text-[#0E6E68] border border-[#9FD5CC]/70 text-sm font-semibold hover:bg-[#BCE6DF] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <span>Ir al mapa de alertas</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* FREE DOWNLOADABLE PET CARE GUIDE (PDF) */}
       <section id="guia-cuidado" className="max-w-7xl mx-auto px-5 md:px-8 pb-20">
         <div className="gsap-reveal rounded-[2rem] overflow-hidden border border-[#E8D9C8] bg-gradient-to-br from-[#0E6E68] via-[#0E6E68] to-[#0A5652] text-[#FFFBF6] grid grid-cols-1 lg:grid-cols-12 items-stretch shadow-[0_24px_60px_-30px_rgba(14,110,104,0.55)]">
@@ -796,7 +890,7 @@ export function LandingView({
       </section>
 
       {/* QUIET FOOTER */}
-      <footer className="no-print border-t border-[#E8D9C8] bg-[#FFFBF6] py-10">
+      <footer className="no-print border-t border-[#E8D9C8] bg-[#FFFBF6] pt-10 pb-24 md:pb-10">
         <div className="max-w-7xl mx-auto px-5 md:px-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div>
             <button
@@ -829,6 +923,17 @@ export function LandingView({
               className="hover:text-[#0E6E68] transition-colors cursor-pointer"
             >
               Te Encontré
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                document
+                  .getElementById('video-tutorial')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+              className="hover:text-[#0E6E68] transition-colors cursor-pointer"
+            >
+              Video tutorial
             </button>
             <button
               type="button"

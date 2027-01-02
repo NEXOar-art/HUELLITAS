@@ -715,11 +715,11 @@ export function CommunityAlertsMap({
         compact ? 'p-5 md:p-6' : 'p-6 md:p-8'
       }`}
     >
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-5">
-        <div className="max-w-2xl">
-          <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#D44A3A] mb-2">
-            <span className="relative flex h-2.5 w-2.5">
+      {/* Header (Centered across mobile, tablet, and desktop) */}
+      <div className="flex flex-col items-center text-center gap-4 mb-6">
+        <div className="max-w-2xl mx-auto">
+          <div className="inline-flex items-center justify-center gap-2 text-xs font-semibold text-[#D44A3A] mb-2">
+            <span className="relative flex h-2.5 w-2.5 shrink-0">
               {totalActive > 0 && (
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#D44A3A] opacity-75" />
               )}
@@ -731,14 +731,20 @@ export function CommunityAlertsMap({
             </span>
             <span>Mapa abierto a toda la comunidad · Con o sin membresía</span>
           </div>
-          <h2 className="font-display text-2xl md:text-3xl font-semibold text-[#0E6E68] mb-1.5">
+          <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#0E6E68] mb-1.5 text-balance">
             {title}
           </h2>
-          <p className="text-xs sm:text-sm text-[#63564E] leading-relaxed">{resolvedSubtitle}</p>
+          <p className="text-xs sm:text-sm text-[#63564E] leading-relaxed text-balance">
+            {resolvedSubtitle}
+          </p>
         </div>
 
-        {/* Species Filter Tabs */}
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-[#F8EFE4] border border-[#E8D9C8] w-fit overflow-x-auto">
+        {/* Centered Responsive Species Filter Tabs */}
+        <div
+          role="tablist"
+          aria-label="Filtrar alertas por especie"
+          className="grid grid-cols-2 min-[420px]:grid-cols-4 sm:flex sm:flex-wrap items-center justify-center gap-1 p-1.5 rounded-2xl bg-[#F8EFE4] border border-[#E8D9C8] w-full max-w-md sm:w-fit sm:max-w-full mx-auto"
+        >
           {(
             [
               { id: 'all', label: `Todas (${counts.all})` },
@@ -750,11 +756,13 @@ export function CommunityAlertsMap({
             <button
               key={item.id}
               type="button"
+              role="tab"
+              aria-selected={speciesFilter === item.id}
               onClick={() => {
                 setSpeciesFilter(item.id);
                 setSelectedMarkerId(null);
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3 sm:px-4 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap text-center cursor-pointer ${
                 speciesFilter === item.id
                   ? 'bg-white text-[#0E6E68] shadow-sm'
                   : 'text-[#63564E] hover:text-[#0E6E68]'
@@ -766,36 +774,36 @@ export function CommunityAlertsMap({
         </div>
       </div>
 
-      {/* 1-CLICK QUICK PUBLISH BAR — Visible to ALL users (with or without membership) */}
-      <div className="mb-6 rounded-2xl border border-[#F4B8AE]/80 bg-gradient-to-r from-[#FFF0EC] via-[#FFFBF6] to-[#FEF3C7]/45 p-4 md:p-5">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-[#0E6E68] flex items-center gap-2">
+      {/* 1-CLICK QUICK PUBLISH BAR — Centered & balanced on all devices */}
+      <div className="mb-6 rounded-2xl border border-[#F4B8AE]/80 bg-gradient-to-br from-[#FFF0EC] via-[#FFFBF6] to-[#FEF3C7]/45 p-4 sm:p-5 text-center">
+        <div className="flex flex-col items-center gap-4">
+          <div className="max-w-xl mx-auto">
+            <p className="text-sm font-semibold text-[#0E6E68] inline-flex items-center justify-center gap-2">
               <Camera className="w-4 h-4 text-[#D44A3A] shrink-0" />
               <span>¿Viste una mascota perdida? Publicalo en un click</span>
             </p>
-            <p className="text-xs text-[#63564E] mt-0.5 leading-relaxed">
+            <p className="text-xs text-[#63564E] mt-1 leading-relaxed">
               Tocá un botón para sacar la foto del avistamiento y dejarla visible sobre el mapa para
               todas las personas, tengan o no membresía.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-center gap-2.5 w-full sm:w-auto">
             <button
               type="button"
               onClick={handleLocateDevice}
               disabled={locatingDevice}
               title="Ubicar mi dispositivo en el mapa antes de sacar la foto"
-              className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-3 rounded-2xl border text-xs font-semibold shadow-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-70 ${
+              className={`inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-3 rounded-2xl border text-xs sm:text-sm font-semibold shadow-xs transition-colors whitespace-nowrap cursor-pointer disabled:opacity-70 ${
                 deviceLocation && deviceLocation.accuracyMeters <= MAX_GPS_ACCURACY_METERS
                   ? 'bg-[#2563EB] border-[#1D4ED8] text-white hover:bg-[#1D4ED8]'
                   : 'bg-white border-[#E8D9C8] text-[#0E6E68] hover:bg-[#E0F4F1]'
               }`}
             >
               {locatingDevice ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
               ) : (
-                <LocateFixed className="w-4 h-4" />
+                <LocateFixed className="w-4 h-4 shrink-0" />
               )}
               <span>
                 {locatingDevice
@@ -811,11 +819,11 @@ export function CommunityAlertsMap({
               whileHover={{ y: -1.5, scale: 1.01 }}
               whileTap={{ scale: 0.97 }}
               onClick={() => handleStartQuickEvent('perro_perdido', true)}
-              className="huellitas-coral-btn inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl text-[#FFFBF6] text-xs sm:text-sm font-semibold shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+              className="huellitas-coral-btn inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-3 rounded-2xl text-[#FFFBF6] text-xs sm:text-sm font-semibold shadow-sm whitespace-nowrap cursor-pointer"
             >
-              <Dog className="w-4 h-4" />
+              <Dog className="w-4 h-4 shrink-0" />
               <span>Perro Perdido</span>
-              <Camera className="w-3.5 h-3.5 opacity-90" />
+              <Camera className="w-3.5 h-3.5 opacity-90 hidden min-[400px]:inline shrink-0" />
             </motion.button>
 
             <motion.button
@@ -823,11 +831,11 @@ export function CommunityAlertsMap({
               whileHover={{ y: -1.5, scale: 1.01 }}
               whileTap={{ scale: 0.97 }}
               onClick={() => handleStartQuickEvent('gato_perdido', true)}
-              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-[#D97706] hover:bg-[#B45309] text-[#FFFBF6] text-xs sm:text-sm font-semibold shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-3 rounded-2xl bg-[#D97706] hover:bg-[#B45309] text-[#FFFBF6] text-xs sm:text-sm font-semibold shadow-sm transition-colors whitespace-nowrap cursor-pointer"
             >
-              <Cat className="w-4 h-4" />
+              <Cat className="w-4 h-4 shrink-0" />
               <span>Gato Perdido</span>
-              <Camera className="w-3.5 h-3.5 opacity-90" />
+              <Camera className="w-3.5 h-3.5 opacity-90 hidden min-[400px]:inline shrink-0" />
             </motion.button>
 
             <motion.button
@@ -835,29 +843,30 @@ export function CommunityAlertsMap({
               whileHover={{ y: -1.5, scale: 1.01 }}
               whileTap={{ scale: 0.97 }}
               onClick={() => handleStartQuickEvent('otra_mascota', true)}
-              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-[#0E6E68] hover:bg-[#0A5652] text-[#FFFBF6] text-xs sm:text-sm font-semibold shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-3 rounded-2xl bg-[#0E6E68] hover:bg-[#0A5652] text-[#FFFBF6] text-xs sm:text-sm font-semibold shadow-sm transition-colors whitespace-nowrap cursor-pointer"
             >
-              <PawMark className="w-4 h-4" />
+              <PawMark className="w-4 h-4 shrink-0" />
               <span>Otra mascota</span>
-              <Camera className="w-3.5 h-3.5 opacity-90" />
+              <Camera className="w-3.5 h-3.5 opacity-90 hidden min-[400px]:inline shrink-0" />
             </motion.button>
           </div>
+
+          {deviceLocation && (
+            <p className="inline-flex items-center justify-center gap-1.5 text-[11px] font-medium text-[#1D4ED8] bg-[#EFF6FF] border border-[#BFDBFE] px-3 py-1.5 rounded-xl max-w-full">
+              <MapPin className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">
+                Dispositivo ubicado
+                {deviceLocation.addressLabel ? `: ${deviceLocation.addressLabel}` : ''} (±
+                {deviceLocation.accuracyMeters} m)
+              </span>
+            </p>
+          )}
         </div>
-        {deviceLocation && (
-          <p className="mt-2.5 inline-flex items-center gap-1.5 text-[11px] font-medium text-[#1D4ED8] bg-[#EFF6FF] border border-[#BFDBFE] px-3 py-1 rounded-xl">
-            <MapPin className="w-3.5 h-3.5 shrink-0" />
-            <span>
-              Dispositivo ubicado
-              {deviceLocation.addressLabel ? `: ${deviceLocation.addressLabel}` : ''} (±
-              {deviceLocation.accuracyMeters} m)
-            </span>
-          </p>
-        )}
       </div>
 
       {isLoadingFeed ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7 h-[340px] rounded-2xl bg-[#F8EFE4]/70 border border-[#E8D9C8] animate-pulse" />
+          <div className="lg:col-span-7 h-[320px] sm:h-[360px] rounded-2xl bg-[#F8EFE4]/70 border border-[#E8D9C8] animate-pulse" />
           <div className="lg:col-span-5 space-y-3">
             {[0, 1].map((i) => (
               <div
@@ -882,9 +891,9 @@ export function CommunityAlertsMap({
               locatingDevice={locatingDevice}
               deviceLocation={deviceLocation}
               focusCoords={focusCoords}
-              heightClass={compact ? 'h-[340px] md:h-[400px]' : 'h-[360px] md:h-[460px]'}
+              heightClass={compact ? 'h-[320px] sm:h-[360px] md:h-[400px]' : 'h-[320px] sm:h-[380px] md:h-[460px]'}
             />
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#63564E] px-1">
+            <div className="flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-2 text-[11px] text-[#63564E] px-1 text-center sm:text-left">
               <span className="inline-flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#14857C] shrink-0" />
                 <span>

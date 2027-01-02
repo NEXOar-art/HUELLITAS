@@ -1260,7 +1260,7 @@ export function OwnerDashboard({
       </div>
 
       {/* Owner Tabs */}
-      <div className="no-print flex items-center gap-1 p-1 rounded-2xl bg-[#F8EFE4] border border-[#E8D9C8] w-full sm:w-fit mb-8 overflow-x-auto">
+      <div className="no-print flex flex-wrap items-center justify-center sm:justify-start gap-1 p-1.5 rounded-2xl bg-[#F8EFE4] border border-[#E8D9C8] w-full sm:w-fit mx-auto sm:mx-0 mb-8">
         {(
           [
             { id: 'pets', label: 'Mis mascotas' },

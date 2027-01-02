@@ -32,19 +32,19 @@ export function Header({
   return (
     <>
       <header className="no-print sticky top-0 z-40 h-16 w-full bg-[#FFFBF6]/92 backdrop-blur-md border-b border-[#E8D9C8]/90">
-        <div className="max-w-7xl mx-auto h-full px-5 md:px-8 flex items-center justify-between gap-4 md:gap-6">
+        <div className="max-w-7xl mx-auto h-full px-3.5 sm:px-5 md:px-8 flex items-center justify-between gap-2 sm:gap-4 md:gap-6">
           {/* Zone 1: Official App Logo + Single-line Brand wordmark */}
           <button
             type="button"
             onClick={() => onNavigate('landing')}
-            className="inline-flex items-center gap-2.5 text-[#0E6E68] hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-2 sm:gap-2.5 text-[#0E6E68] hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer min-w-0"
           >
             <img
               src="/pwa-192x192.png"
               alt="Logo HUELLITAS APP THREE"
-              className="w-9 h-9 rounded-xl shadow-sm shrink-0 object-cover"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl shadow-sm shrink-0 object-cover"
             />
-            <span className="font-display text-base sm:text-lg lg:text-xl font-semibold tracking-tight">
+            <span className="font-display text-[13px] min-[400px]:text-sm sm:text-lg lg:text-xl font-semibold tracking-tight truncate">
               HUELLITAS APP THREE
             </span>
           </button>
@@ -110,7 +110,7 @@ export function Header({
               <button
                 type="button"
                 onClick={() => onNavigate('owner')}
-                className="px-4 py-2 rounded-xl huellitas-coral-btn text-[#FFFBF6] text-sm font-medium active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-3 sm:px-4 py-2 rounded-xl huellitas-coral-btn text-[#FFFBF6] text-xs sm:text-sm font-medium active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Mi panel
               </button>
@@ -118,7 +118,7 @@ export function Header({
               <button
                 type="button"
                 onClick={onOpenAuth}
-                className="px-4 py-2 rounded-xl huellitas-coral-btn text-[#FFFBF6] text-sm font-medium active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-3 sm:px-4 py-2 rounded-xl huellitas-coral-btn text-[#FFFBF6] text-xs sm:text-sm font-medium active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Iniciar sesión
               </button>

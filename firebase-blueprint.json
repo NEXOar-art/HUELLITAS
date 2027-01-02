@@ -244,12 +244,12 @@
     },
     "CommunityEvent": {
       "title": "CommunityEvent",
-      "description": "Evento público de avistamiento rápido (Perro Perdido / Gato Perdido) visible en el mapa comunitario para todos los usuarios.",
+      "description": "Evento público de avistamiento rápido (Perro Perdido / Gato Perdido / Otra Mascota) visible en el mapa comunitario para todos los usuarios.",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 20, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "eventType": { "type": "string", "enum": ["perro_perdido", "gato_perdido"] },
-        "species": { "type": "string", "enum": ["perro", "gato"] },
+        "eventType": { "type": "string", "enum": ["perro_perdido", "gato_perdido", "otra_mascota"] },
+        "species": { "type": "string", "enum": ["perro", "gato", "otro"] },
         "label": { "type": "string", "minLength": 1, "maxLength": 40 },
         "lat": { "type": "number" },
         "lng": { "type": "number" },
@@ -295,7 +295,7 @@
     "/privateChats/{threadId}": { "schema": { "$ref": "#/entities/PrivateChatThread" }, "description": "Hilos privados de conversación entre quien encontró la mascota y el propietario." },
     "/privateChats/{threadId}/messages/{messageId}": { "schema": { "$ref": "#/entities/PrivateChatMessage" }, "description": "Mensajes en tiempo real del chat privado con foto y ubicación." },
     "/chatPhotos/{photoId}": { "schema": { "$ref": "#/entities/ChatPhoto" }, "description": "Fotografías comprimidas adjuntas a mensajes del chat privado." },
-    "/communityEvents/{eventId}": { "schema": { "$ref": "#/entities/CommunityEvent" }, "description": "Eventos rápidos públicos (Perro Perdido / Gato Perdido) en el mapa comunitario." },
+    "/communityEvents/{eventId}": { "schema": { "$ref": "#/entities/CommunityEvent" }, "description": "Eventos rápidos públicos (Perro Perdido / Gato Perdido / Otra Mascota) en el mapa comunitario." },
     "/communityEventPhotos/{photoId}": { "schema": { "$ref": "#/entities/CommunityEventPhoto" }, "description": "Fotografías comprimidas de avistamientos del mapa comunitario." }
   }
 }

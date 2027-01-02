@@ -45,6 +45,7 @@ import {
   CommunityEvent,
   CommunityEventType,
   FIELD_LIMITS,
+  OTHER_PET_QUICK_LABELS,
   Pet,
   PetSpecies,
   SPECIES_LABELS,
@@ -118,6 +119,7 @@ export function CommunityAlertsMap({
   const [cameraOpen, setCameraOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [capturedPhotoUrl, setCapturedPhotoUrl] = useState<string | null>(null);
+  const [customLabel, setCustomLabel] = useState('');
   const [note, setNote] = useState('');
   const [publishing, setPublishing] = useState(false);
 
@@ -358,6 +360,13 @@ export function CommunityAlertsMap({
     justCapturedRef.current = false;
     setPendingType(eventType);
     setCapturedPhotoUrl(null);
+    setCustomLabel(
+      eventType === 'otra_mascota'
+        ? 'Lorito / Ave perdida'
+        : eventType === 'gato_perdido'
+        ? 'Gato Perdido'
+        : 'Perro Perdido'
+    );
     setNote('');
     setAddressQuery('');
     setAddressResults([]);
@@ -400,6 +409,7 @@ export function CommunityAlertsMap({
     setConfirmOpen(false);
     setPendingType(null);
     setCapturedPhotoUrl(null);
+    setCustomLabel('');
     setNote('');
     setLocation(null);
     setGpsStatus('idle');
@@ -511,8 +521,22 @@ export function CommunityAlertsMap({
       const eventId = generateSecureRoomId('ev');
       const hasPhoto = Boolean(capturedPhotoUrl);
       const photoId = hasPhoto ? generateSecureRoomId('ep') : '';
-      const species: 'perro' | 'gato' = pendingType === 'gato_perdido' ? 'gato' : 'perro';
-      const label = pendingType === 'gato_perdido' ? 'Gato Perdido' : 'Perro Perdido';
+      const species: PetSpecies =
+        pendingType === 'gato_perdido'
+          ? 'gato'
+          : pendingType === 'otra_mascota'
+          ? 'otro'
+          : 'perro';
+      const defaultLabel =
+        pendingType === 'gato_perdido'
+          ? 'Gato Perdido'
+          : pendingType === 'otra_mascota'
+          ? 'Otra mascota perdida'
+          : 'Perro Perdido';
+      const label = clampString(
+        pendingType === 'otra_mascota' && customLabel.trim() ? customLabel.trim() : defaultLabel,
+        FIELD_LIMITS.communityEventLabel
+      );
       const safeReporterUid = isSignedIn && currentUserUid ? currentUserUid : '';
       const safeReporterName = clampString(
         isSignedIn ? currentUserName || 'Vecino de la red' : 'Vecino solidario',
@@ -668,7 +692,9 @@ export function CommunityAlertsMap({
       gato:
         communityEvents.filter((e) => e.species === 'gato').length +
         visibleOfficialPets.filter((p) => p.species === 'gato').length,
-      otro: visibleOfficialPets.filter((p) => p.species === 'otro').length,
+      otro:
+        communityEvents.filter((e) => e.species === 'otro').length +
+        visibleOfficialPets.filter((p) => p.species === 'otro').length,
     }),
     [communityEvents, visibleOfficialPets]
   );
@@ -677,8 +703,8 @@ export function CommunityAlertsMap({
   const resolvedSubtitle =
     subtitle ||
     (isSignedIn
-      ? 'Publicá en un click avistamientos de perros o gatos perdidos con foto para que toda la comunidad los vea en el mapa al instante.'
-      : 'Abierto a todos, con o sin membresía: publicá en un click un avistamiento con foto para ayudar a que vuelva a casa. Las alertas oficiales de collares, el ícono titilando y el historial médico son exclusivos de miembros con cuenta.');
+      ? 'Publicá en un click alertas con foto de perros, gatos, loritos, tortugas, conejos u otras mascotas para que toda la comunidad los vea en el mapa al instante.'
+      : 'Abierto a todos, con o sin membresía: publicá en un click un avistamiento con foto de cualquier mascota (perro, gato, lorito, tortuga, conejo y más) para ayudar a que vuelva a casa.');
 
   const isLoadingFeed = loadingEvents || (isSignedIn && loading);
 
@@ -718,7 +744,7 @@ export function CommunityAlertsMap({
               { id: 'all', label: `Todas (${counts.all})` },
               { id: 'perro', label: `Perros (${counts.perro})` },
               { id: 'gato', label: `Gatos (${counts.gato})` },
-              ...(counts.otro > 0 ? [{ id: 'otro' as const, label: `Otras (${counts.otro})` }] : []),
+              { id: 'otro', label: `Otras (${counts.otro})` },
             ] as const
           ).map((item) => (
             <button
@@ -797,10 +823,22 @@ export function CommunityAlertsMap({
               whileHover={{ y: -1.5, scale: 1.01 }}
               whileTap={{ scale: 0.97 }}
               onClick={() => handleStartQuickEvent('gato_perdido', true)}
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#D97706] hover:bg-[#B45309] text-[#FFFBF6] text-xs sm:text-sm font-semibold shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-[#D97706] hover:bg-[#B45309] text-[#FFFBF6] text-xs sm:text-sm font-semibold shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Cat className="w-4 h-4" />
               <span>Gato Perdido</span>
+              <Camera className="w-3.5 h-3.5 opacity-90" />
+            </motion.button>
+
+            <motion.button
+              type="button"
+              whileHover={{ y: -1.5, scale: 1.01 }}
+              whileTap={{ scale: 0.97 }}
+              onClick={() => handleStartQuickEvent('otra_mascota', true)}
+              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-[#0E6E68] hover:bg-[#0A5652] text-[#FFFBF6] text-xs sm:text-sm font-semibold shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <PawMark className="w-4 h-4" />
+              <span>Otra mascota</span>
               <Camera className="w-3.5 h-3.5 opacity-90" />
             </motion.button>
           </div>
@@ -875,7 +913,7 @@ export function CommunityAlertsMap({
                 </h3>
                 <p className="text-xs text-[#63564E] leading-relaxed max-w-xs mb-4">
                   {totalActive === 0
-                    ? 'Si ves un perro o gato perdido en la calle, tocá «Perro Perdido» o «Gato Perdido» arriba para sacar una foto y fijarlo en el mapa.'
+                    ? 'Si ves un perro, gato, lorito, tortuga, conejo u otra mascota perdida, tocá el botón correspondiente arriba para sacar una foto y fijarlo en el mapa.'
                     : 'Cambiá el filtro superior para ver otras especies activas.'}
                 </p>
                 {!isSignedIn && onOpenAuth && (
@@ -895,6 +933,7 @@ export function CommunityAlertsMap({
                   const selected = selectedMarkerId === ev.id;
                   const photoUrl = eventPhotos[ev.id];
                   const isCat = ev.species === 'gato';
+                  const isOther = ev.species === 'otro';
                   const canResolve =
                     isSignedIn &&
                     (isAdmin || (Boolean(ev.reporterUid) && ev.reporterUid === currentUserUid));
@@ -908,9 +947,13 @@ export function CommunityAlertsMap({
                         selected
                           ? isCat
                             ? 'border-[#D97706] bg-[#FEF3C7]/40'
+                            : isOther
+                            ? 'border-[#0E6E68] bg-[#E0F4F1]/60'
                             : 'border-[#D44A3A] bg-[#FFF0EC]/75'
                           : isCat
                           ? 'border-[#F5D08A] bg-[#FFFBF6] hover:border-[#D97706]'
+                          : isOther
+                          ? 'border-[#9FD5CC] bg-[#FFFBF6] hover:border-[#0E6E68]'
                           : 'border-[#F4B8AE]/80 bg-[#FFFBF6] hover:border-[#D44A3A]'
                       }`}
                     >
@@ -943,10 +986,18 @@ export function CommunityAlertsMap({
                               className={`w-full h-full flex items-center justify-center ${
                                 isCat
                                   ? 'bg-[#FEF3C7] text-[#B45309]'
+                                  : isOther
+                                  ? 'bg-[#E0F4F1] text-[#0E6E68]'
                                   : 'bg-[#FFF0EC] text-[#D44A3A]'
                               }`}
                             >
-                              {isCat ? <Cat className="w-7 h-7" /> : <Dog className="w-7 h-7" />}
+                              {isCat ? (
+                                <Cat className="w-7 h-7" />
+                              ) : isOther ? (
+                                <PawMark className="w-7 h-7" />
+                              ) : (
+                                <Dog className="w-7 h-7" />
+                              )}
                             </div>
                           )}
                         </div>
@@ -955,11 +1006,23 @@ export function CommunityAlertsMap({
                           <div className="flex items-start justify-between gap-2">
                             <span
                               className={`inline-flex items-center gap-1 text-[10px] font-semibold ${
-                                isCat ? 'text-[#B45309]' : 'text-[#B33628]'
+                                isCat
+                                  ? 'text-[#B45309]'
+                                  : isOther
+                                  ? 'text-[#0E6E68]'
+                                  : 'text-[#B33628]'
                               }`}
                             >
-                              {isCat ? <Cat className="w-3 h-3" /> : <Dog className="w-3 h-3" />}
-                              <span>Avistamiento · Público</span>
+                              {isCat ? (
+                                <Cat className="w-3 h-3" />
+                              ) : isOther ? (
+                                <PawMark className="w-3 h-3" />
+                              ) : (
+                                <Dog className="w-3 h-3" />
+                              )}
+                              <span>
+                                {isOther ? 'Otra mascota · Público' : 'Avistamiento · Público'}
+                              </span>
                             </span>
                             <span className="text-[10px] text-[#63564E] whitespace-nowrap">
                               {formatRelativeDate(ev.createdAt)}
@@ -976,7 +1039,11 @@ export function CommunityAlertsMap({
                           <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-[#63564E] truncate max-w-full">
                             <MapPin
                               className={`w-3 h-3 shrink-0 ${
-                                isCat ? 'text-[#D97706]' : 'text-[#D44A3A]'
+                                isCat
+                                  ? 'text-[#D97706]'
+                                  : isOther
+                                  ? 'text-[#0E6E68]'
+                                  : 'text-[#D44A3A]'
                               }`}
                             />
                             <span className="truncate">
@@ -1118,6 +1185,8 @@ export function CommunityAlertsMap({
         title={
           pendingType === 'gato_perdido'
             ? 'Sacá una foto del gato perdido'
+            : pendingType === 'otra_mascota'
+            ? 'Sacá una foto de la mascota'
             : 'Sacá una foto del perro perdido'
         }
         locationStatus={gpsStatus}
@@ -1150,18 +1219,29 @@ export function CommunityAlertsMap({
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span
                     className={`w-9 h-9 rounded-xl flex items-center justify-center text-[#FFFBF6] shrink-0 ${
-                      pendingType === 'gato_perdido' ? 'bg-[#D97706]' : 'bg-[#D44A3A]'
+                      pendingType === 'gato_perdido'
+                        ? 'bg-[#D97706]'
+                        : pendingType === 'otra_mascota'
+                        ? 'bg-[#0E6E68]'
+                        : 'bg-[#D44A3A]'
                     }`}
                   >
                     {pendingType === 'gato_perdido' ? (
                       <Cat className="w-5 h-5" />
+                    ) : pendingType === 'otra_mascota' ? (
+                      <PawMark className="w-5 h-5" />
                     ) : (
                       <Dog className="w-5 h-5" />
                     )}
                   </span>
                   <div className="min-w-0">
                     <h3 className="font-display text-lg font-semibold text-[#0E6E68] truncate">
-                      Publicar {pendingType === 'gato_perdido' ? 'Gato Perdido' : 'Perro Perdido'}
+                      Publicar{' '}
+                      {pendingType === 'gato_perdido'
+                        ? 'Gato Perdido'
+                        : pendingType === 'otra_mascota'
+                        ? customLabel.trim() || 'Otra mascota'
+                        : 'Perro Perdido'}
                     </h3>
                     <p className="text-[11px] text-[#63564E]">
                       Visible en el mapa para todos, con o sin membresía
@@ -1179,6 +1259,39 @@ export function CommunityAlertsMap({
               </div>
 
               <form onSubmit={handlePublishEvent} className="p-6 space-y-5">
+                {/* Species selector for "Otra mascota" */}
+                {pendingType === 'otra_mascota' && (
+                  <div className="rounded-2xl border border-[#9FD5CC] bg-[#E0F4F1]/55 p-4 space-y-2.5">
+                    <label className="block text-xs font-semibold text-[#0E6E68]">
+                      ¿Qué tipo de mascota es?
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {OTHER_PET_QUICK_LABELS.map((option) => (
+                        <button
+                          key={option}
+                          type="button"
+                          onClick={() => setCustomLabel(option)}
+                          className={`px-3 py-1.5 rounded-xl text-[11px] font-medium border transition-colors cursor-pointer ${
+                            customLabel === option
+                              ? 'bg-[#0E6E68] border-[#0E6E68] text-[#FFFBF6]'
+                              : 'bg-white border-[#9FD5CC] text-[#0E6E68] hover:bg-[#E0F4F1]'
+                          }`}
+                        >
+                          {option}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="text"
+                      maxLength={FIELD_LIMITS.communityEventLabel}
+                      value={customLabel}
+                      onChange={(e) => setCustomLabel(e.target.value)}
+                      placeholder="Ej: Lorito verde perdido, Tortuga terrestre..."
+                      className="w-full h-10 px-3.5 rounded-xl border border-[#9FD5CC] bg-white text-xs sm:text-sm text-[#26201D] focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/20"
+                    />
+                  </div>
+                )}
+
                 {/* Photo Preview / Retake */}
                 <div>
                   {capturedPhotoUrl ? (
@@ -1324,9 +1437,16 @@ export function CommunityAlertsMap({
                                   label:
                                     pendingType === 'gato_perdido'
                                       ? 'Gato Perdido'
+                                      : pendingType === 'otra_mascota'
+                                      ? customLabel.trim() || 'Otra mascota'
                                       : 'Perro Perdido',
                                   kind: 'sighting',
-                                  species: pendingType === 'gato_perdido' ? 'gato' : 'perro',
+                                  species:
+                                    pendingType === 'gato_perdido'
+                                      ? 'gato'
+                                      : pendingType === 'otra_mascota'
+                                      ? 'otro'
+                                      : 'perro',
                                   photoUrl: capturedPhotoUrl || undefined,
                                   isCommunityEvent: true,
                                 },

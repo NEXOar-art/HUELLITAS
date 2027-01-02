@@ -169,7 +169,7 @@ function createCommunityPhotoIcon(
   species: PetSpecies | undefined,
   selected: boolean
 ): L.DivIcon {
-  const accent = species === 'gato' ? '#D97706' : '#D44A3A';
+  const accent = species === 'gato' ? '#D97706' : species === 'otro' ? '#0E6E68' : '#D44A3A';
   const safePhoto = isSafeImageUrl(photoUrl) ? photoUrl : null;
   const size = selected ? 52 : 46;
   const wrap = 58;
@@ -360,7 +360,7 @@ export function HuellitasMap({
       if (m.isCommunityEvent) {
         // Public 1-click community sighting: show circular photo pin right on the map
         const isSelected = selectedId === m.id;
-        const accent = m.species === 'gato' ? '#D97706' : '#D44A3A';
+        const accent = m.species === 'gato' ? '#D97706' : m.species === 'otro' ? '#0E6E68' : '#D44A3A';
         const circle = L.circle(latlng, {
           radius: 140,
           color: accent,

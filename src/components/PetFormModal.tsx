@@ -605,10 +605,10 @@ export function PetFormModal({
                             setPhotoPreview(preset.url);
                             setPendingPhotoDataUrl(undefined);
                           }}
-                          className={`w-9 h-9 rounded-lg overflow-hidden border-2 transition-all cursor-pointer ${
+                          className={`w-11 h-11 rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${
                             photoUrl === preset.url
-                              ? 'border-[#0E6E68] scale-105'
-                              : 'border-transparent opacity-75 hover:opacity-100'
+                              ? 'border-[#0E6E68] scale-105 shadow-xs'
+                              : 'border-transparent opacity-80 hover:opacity-100'
                           }`}
                           title={preset.label}
                         >
@@ -663,17 +663,23 @@ export function PetFormModal({
                   >
                     <option value="perro">Perro</option>
                     <option value="gato">Gato</option>
-                    <option value="otro">Otra mascota</option>
+                    <option value="otro">Otra mascota (lorito, tortuga, conejo, ave, etc.)</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#0E6E68] mb-1">Raza</label>
+                  <label className="block text-xs font-medium text-[#0E6E68] mb-1">
+                    {species === 'otro' ? 'Tipo o especie / raza' : 'Raza'}
+                  </label>
                   <input
                     type="text"
                     maxLength={FIELD_LIMITS.breed}
                     value={breed}
                     onChange={(e) => setBreed(e.target.value)}
-                    placeholder="Ej.: Mestizo / Golden"
+                    placeholder={
+                      species === 'otro'
+                        ? 'Ej.: Lorito, tortuga terrestre, conejo...'
+                        : 'Ej.: Mestizo / Golden'
+                    }
                     className="w-full h-11 px-4 rounded-xl border border-[#DCC7B0] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#0E6E68]/20"
                   />
                 </div>

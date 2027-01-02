@@ -175,12 +175,12 @@ export interface MedicalRecord {
   updatedAt?: Timestamp | null;
 }
 
-export type CommunityEventType = 'perro_perdido' | 'gato_perdido';
+export type CommunityEventType = 'perro_perdido' | 'gato_perdido' | 'otra_mascota';
 
 export interface CommunityEvent {
   id: string;
   eventType: CommunityEventType;
-  species: 'perro' | 'gato';
+  species: PetSpecies;
   label: string;
   lat: number;
   lng: number;
@@ -194,6 +194,15 @@ export interface CommunityEvent {
   active: boolean;
   createdAt?: Timestamp | null;
 }
+
+export const OTHER_PET_QUICK_LABELS = [
+  'Lorito / Ave perdida',
+  'Tortuga perdida',
+  'Conejo perdido',
+  'Cobayo / Hámster perdido',
+  'Hurón perdido',
+  'Otra mascota perdida',
+] as const;
 
 // Validation limits synced verbatim with firebase-blueprint.json & firestore.rules
 export const FIELD_LIMITS = {
@@ -315,6 +324,24 @@ export const CURATED_PHOTOS = [
     species: 'gato' as PetSpecies,
   },
   {
+    id: 'parrot-family',
+    label: 'Lorito con su familia',
+    url: '/src/assets/images/family_parrot_pet_1798849871498.jpg',
+    species: 'otro' as PetSpecies,
+  },
+  {
+    id: 'turtle-family',
+    label: 'Tortuga con su familia',
+    url: '/src/assets/images/family_turtle_garden_1798849872119.jpg',
+    species: 'otro' as PetSpecies,
+  },
+  {
+    id: 'rabbit-family',
+    label: 'Conejo con su familia',
+    url: '/src/assets/images/family_rabbit_home_1798849872504.jpg',
+    species: 'otro' as PetSpecies,
+  },
+  {
     id: 'park-dog',
     label: 'Perro mestizo en parque',
     url: '/src/assets/images/finder_collar_scan_1798487639448.jpg',
@@ -325,5 +352,11 @@ export const CURATED_PHOTOS = [
     label: 'Reencuentro feliz',
     url: '/src/assets/images/owner_reunion_moment_1798487639877.jpg',
     species: 'perro' as PetSpecies,
+  },
+  {
+    id: 'cat-family',
+    label: 'Gato con su dueña',
+    url: '/src/assets/images/cat_owner_reunion_1798598278176.jpg',
+    species: 'gato' as PetSpecies,
   },
 ];

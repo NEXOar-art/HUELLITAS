@@ -331,8 +331,8 @@ service cloud.firestore {
           'reporterName', 'active', 'createdAt'
         ])
         && isValidSecretId(data.id)
-        && data.eventType in ['perro_perdido', 'gato_perdido']
-        && data.species in ['perro', 'gato']
+        && data.eventType in ['perro_perdido', 'gato_perdido', 'otra_mascota']
+        && data.species in ['perro', 'gato', 'otro']
         && isStr(data.label, 1, 40)
         && isValidLat(data.lat)
         && isValidLng(data.lng)

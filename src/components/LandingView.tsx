@@ -133,9 +133,10 @@ export function LandingView({
             </p>
 
             <p className="gsap-hero text-[15px] md:text-base text-[#63564E] leading-relaxed max-w-xl mb-6">
-              Conectamos mascotas perdidas con las personas que pueden ayudarlas a regresar a
-              casa. Gracias a la tecnología NFC, los códigos QR y la geolocalización de alta
-              precisión, encontrar a su familia es simple y seguro.
+              Conectamos perros, gatos, loritos, tortugas, conejos y cualquier mascota perdida con
+              las personas que pueden ayudarla a regresar a casa. Gracias a la tecnología NFC, los
+              códigos QR y la geolocalización de alta precisión, encontrar a su familia es simple y
+              seguro.
             </p>
 
             {/* Exclusive blinking community alert icon — ONLY visible for signed-in account holders */}
@@ -639,6 +640,90 @@ export function LandingView({
             </div>
           </div>
         </motion.div>
+        {/* DIVERSE FAMILIES & PETS GALLERY (Dogs, Cats, Parrots, Turtles, Rabbits & More) */}
+        <div id="galeria-familias" className="gsap-reveal mt-16 md:mt-20">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+            <div className="max-w-2xl">
+              <p className="text-xs font-semibold text-[#D44A3A] mb-1.5">
+                Una red abierta para todas las familias
+              </p>
+              <h2 className="font-display text-3xl md:text-4xl font-semibold text-[#0E6E68] mb-2">
+                No solo perros y gatos: cada mascota cuenta
+              </h2>
+              <p className="text-sm md:text-[15px] text-[#63564E] leading-relaxed">
+                Con o sin cuenta, podés publicar alertas con foto y ubicación de un lorito, una
+                tortuga, un conejo o cualquier compañero que se haya alejado de su familia.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onEnterOwner}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0E6E68] hover:text-[#14857C] whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <span>Registrar a mi mascota</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {[
+              {
+                src: '/src/assets/images/family_parrot_pet_1798849871498.jpg',
+                alt: 'Mamá e hijo sonriendo junto a su lorito verde en casa',
+                tag: 'Aves y loritos',
+                title: 'Lorito con su familia',
+                desc: 'Si se vuela o se desorienta, una foto rápida en el mapa ayuda a ubicarlo enseguida.',
+                accent: 'text-[#0E6E68]',
+              },
+              {
+                src: '/src/assets/images/family_turtle_garden_1798849872119.jpg',
+                alt: 'Familia observando con alegría a su tortuga en el jardín',
+                tag: 'Tortugas y reptiles',
+                title: 'Tortuga en el jardín',
+                desc: 'Registrá sus marcas y publicá alertas si se escapa por una puerta o jardín abierto.',
+                accent: 'text-[#14857C]',
+              },
+              {
+                src: '/src/assets/images/family_rabbit_home_1798849872504.jpg',
+                alt: 'Familia abrazada en el sillón acariciando a su conejo',
+                tag: 'Conejos y pequeños',
+                title: 'Conejo en casa',
+                desc: 'Historial veterinario, cuidados especiales y red de búsqueda para pequeños compañeros.',
+                accent: 'text-[#B45309]',
+              },
+              {
+                src: '/src/assets/images/family_dog_cat_park_1798849890662.jpg',
+                alt: 'Familia compartiendo una tarde en el parque con su perro y su gato',
+                tag: 'Hogares multiespecie',
+                title: 'Familia unida',
+                desc: 'Protegé a todos tus compañeros desde una sola cuenta y ayudá a otros vecinos.',
+                accent: 'text-[#D44A3A]',
+              },
+            ].map((item) => (
+              <motion.figure
+                key={item.title}
+                whileHover={{ y: -5 }}
+                className="group rounded-3xl overflow-hidden border border-[#E8D9C8] bg-white flex flex-col shadow-[0_12px_32px_-24px_rgba(38,32,29,0.22)]"
+              >
+                <div className="aspect-[4/3] overflow-hidden bg-[#F8EFE4]">
+                  <SafeImage
+                    src={item.src}
+                    alt={item.alt}
+                    className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700"
+                    fallbackLabel={item.title}
+                  />
+                </div>
+                <figcaption className="p-5 flex-1 flex flex-col">
+                  <p className={`text-[11px] font-semibold mb-1 ${item.accent}`}>{item.tag}</p>
+                  <h3 className="font-display text-lg font-semibold text-[#0E6E68] mb-1.5 leading-snug">
+                    {item.title}
+                  </h3>
+                  <p className="text-xs text-[#63564E] leading-relaxed">{item.desc}</p>
+                </figcaption>
+              </motion.figure>
+            ))}
+          </div>
+        </div>
       </section>
 
       {/* FREE DOWNLOADABLE PET CARE GUIDE (PDF) */}
